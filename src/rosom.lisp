@@ -6,7 +6,6 @@
 
 (in-package :neuromuse)
 
-(format t "ROSOM...~&")
 ;; portage de MCL a opemMCL (SBCL a suivre)
 
 (defclass rosom (SOM)
