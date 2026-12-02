@@ -8,7 +8,7 @@
 ;;;;
 (in-package :neuromuse)
 
-(unless (boundp '*labouche*)
+(unless (boundp '*labouche-fft*)
   (load (merge-pathnames "labouche_vecteurs.lisp"
                          (or *load-pathname* #P"examples/"))))
 
@@ -25,7 +25,7 @@
 	(net-temp labouche-som) 0.05))
 
 (defun all-labouche-vectors ()
-  "Les vecteurs des 3 chants de *PINSON-CHANTS*, mis bout a bout."
+  "Les trames FFT de *LABOUCHE-FFT*."
   *labouche-fft*)
   ;(apply #'append *labouche-chants*))
 
