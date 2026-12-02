@@ -293,11 +293,14 @@ l'appelant)."
 
 (defclass rMLP (mlp)
   ((recurrent-layer
-    :initform 0 ; > todo ; liste
+    :initform 0
     :initarg :recurrent-layer
     :reader recurrent-layer
     :accessor recurrent-layer
-    :type integer)
+    :type (or integer list)
+    :documentation "La couche cachee (indice, 0 = la premiere) dont l'activation
+est recopiee et ajoutee a l'entree du pas suivant ; ou une liste d'indices :
+leurs activations, dans l'ordre des couches, mises bout a bout.")
    (recurrent-layer-activation
     :initform nil
     :initarg :recurrent-layer-activation
@@ -306,36 +309,50 @@ l'appelant)."
     :type list) )
   (:documentation "Elman Recurrent Multi-Layer Perceptron."))
 
+(defun rmlp-taille-memoire (recurrent-layer hidden)
+  "Taille de la memoire d'un rmlp : la taille de la couche cachee
+RECURRENT-LAYER (un indice) de HIDDEN, ou la somme des tailles des couches
+d'une liste d'indices."
+  (if (listp recurrent-layer)
+      (reduce #'+ (mapcar (lambda (i) (nth i hidden)) recurrent-layer))
+      (nth recurrent-layer hidden)))
+
 (defmacro make-rMLP (name in out recurrent-layer &rest hid) ;; h0 =0
+  "Un rmlp NAME a IN entrees, OUT sorties et des couches cachees de tailles
+HID. RECURRENT-LAYER : l'indice de la couche cachee reinjectee (0 = la
+premiere), ou une liste d'indices, ecrite telle quelle ou citee :
+  (make-rMLP r 4 2 0 12)            ; une couche de 12, reinjectee
+  (make-rMLP r 4 2 (0 1) 12 12)     ; deux couches, toutes deux reinjectees"
   ;; see make-MLP: expands to CODE that builds the instance at load/run
   ;; time, rather than splicing a literal instance into the expansion.
-  (cond ((not (boundp name))
-         `(defvar ,name
-            (make-instance 'rmlp
-              :name ',name
-              :in-size ,in
-              :hidden-size ',hid
-              :out-size ,out
-              :recurrent-layer ,recurrent-layer
-              :recurrent-layer-activation (make-list (nth ,recurrent-layer ',hid) :initial-element 0)
-              :net (apply #'init-mlp-net (append (list (+ ,in (nth ,recurrent-layer ',hid)) ,out) ',hid))
-              :creation-date (get-universal-time))))
-        ((ann-p (symbol-value name))
-         (warning-msg (format nil "~S already exists! ~S"
-                          name
-                          (type-of (symbol-value name))
-                          name)))
-        (t
-         `(setf ,name
-            (make-instance 'rmlp
-              :name ',name
-              :in-size ,in
-              :hidden-size ',hid
-              :out-size ,out
-              :recurrent-layer ,recurrent-layer
-              :recurrent-layer-activation (make-list (nth ,recurrent-layer ',hid) :initial-element 0)
-              :net (apply #'init-mlp-net (append (list (+ ,in (nth ,recurrent-layer ',hid)) ,out) ',hid))
-              :creation-date (get-universal-time))))))
+  (let ((r (if (and (consp recurrent-layer) (not (eq (car recurrent-layer) 'quote)))
+               `',recurrent-layer
+               recurrent-layer)))
+    (flet ((construire ()
+             `(make-instance 'rmlp
+                :name ',name
+                :in-size ,in
+                :hidden-size ',hid
+                :out-size ,out
+                :recurrent-layer ,r
+                :recurrent-layer-activation (make-list (rmlp-taille-memoire ,r ',hid) :initial-element 0)
+                :net (apply #'init-mlp-net (append (list (+ ,in (rmlp-taille-memoire ,r ',hid)) ,out) ',hid))
+                :creation-date (get-universal-time))))
+      (cond ((not (boundp name))
+             `(defvar ,name ,(construire)))
+            ((ann-p (symbol-value name))
+             (warning-msg (format nil "~S already exists! ~S"
+                                  name
+                                  (type-of (symbol-value name))
+                                  name)))
+            (t
+             `(setf ,name ,(construire)))))))
+
+(defun couche-recurrente-p (mlp couche)
+  "Vrai si l'activation de la couche cachee COUCHE de MLP est reinjectee
+(RECURRENT-LAYER entier ou liste)."
+  (let ((r (recurrent-layer mlp)))
+    (if (listp r) (member couche r) (= couche r))))
 
 (defmethod learn ((mlp rmlp))
   (let ((goal (goal mlp))
@@ -351,6 +368,7 @@ l'appelant)."
 	output-answer-cell
 	out-signal-error
 	(hidden-signal-error (list))
+	(memoire '())
 	(e 10000))
     (check-shape mlp :input (input mlp) :goal goal)
     (dotimes (down (- (length net) 1))  ;; 1- activation = top->down
@@ -364,8 +382,10 @@ l'appelant)."
 			 :thresh thresh
 			 :slope slope)
 		hidden-answer-cell))
-      (when  (= down (recurrent-layer mlp))
-	(setf (recurrent-layer-activation mlp) (car hidden-answer-cell))))
+      (when (couche-recurrente-p mlp down)
+	(push (car hidden-answer-cell) memoire)))
+    (when memoire
+      (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
     (setf output-answer-cell (funcall out-func (matrix-vector (car (last net))
 							       (car hidden-answer-cell))
 				      :slope slope
@@ -417,6 +437,7 @@ NET (herite sans methode propre)."
 
 (defmethod run-mlp ((mlp rmlp) &key in)  ;in pour method rmlp...
     (let ((hidden-answer-cell (list))
+	  (memoire '())
 	  (net (noise mlp (net-temp mlp))))
      (check-shape mlp :input (or in (input mlp)))
      (dotimes (w (1- (length net)))
@@ -429,8 +450,10 @@ NET (herite sans methode propre)."
          (push (funcall (hidden-fun mlp) (matrix-vector (nth w net)
 							 (car hidden-answer-cell)))
 		      hidden-answer-cell))
-       (when (= w (recurrent-layer mlp))
-	 (setf (recurrent-layer-activation mlp) (car hidden-answer-cell))))
+       (when (couche-recurrente-p mlp w)
+	 (push (car hidden-answer-cell) memoire)))
+     (when memoire
+       (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
      (setf (output mlp)
 	   (funcall (out-fun mlp)
 		    (matrix-vector (car (last net)) (car hidden-answer-cell))

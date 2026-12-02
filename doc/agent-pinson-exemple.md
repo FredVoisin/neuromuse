@@ -1,0 +1,189 @@
+# Anatomie d'un agent chanteur : to deep or not to deep ?
+
+*Exemple indicatif, décembre 2026.* Ce document décrit un agent produit par la programmation génétique (GP) des agents
+oiseaux de neuromuse. Les fichiers dont il parle (le code de la GP, le modèle de syrinx en Lisp, les transcriptions des
+chants, l'agent sauvé et son graphe) ne sont pas publiés pour l'instant ; ils sont seulement évoqués ici.
+
+## L'expérience
+
+Des enregistrements de chants de pinson, faits par Fred Voisin, ont été transcrits trame par trame (une trame toutes
+les 17,4 ms) en hauteur et niveau du pic spectral, entre 1,6 et 8,8 kHz. Ces transcriptions ont ensuite été
+traduites en **gestes musculaires** du syrinx, l'organe vocal des oiseaux, modélisé d'après Laje, Gardner & Mindlin
+(2002) : pression de l'air (P), tension et adduction des labres de la bronche gauche (vS, dS), ouverture du larynx (LAR)
+et du bec (BEC). Cette « transcription musculaire » a été obtenue par **analyse-synthèse** : pour chaque trame, on
+cherche les gestes qui, joués par le modèle à partir de son état réel à cet instant, redonnent la hauteur et le niveau
+transcrits.
+
+Un *agent* apprend à prédire les gestes de la trame suivante à partir de ceux de la trame courante. On le juge en le
+faisant chanter seul : on lui donne la première trame d'un chant, puis chaque prédiction devient sa nouvelle entrée.
+Ses gestes sont alors **rendus par le modèle de syrinx**, le son obtenu est transcrit comme les enregistrements, et une
+**fidélité composée** le compare au vrai chant : distance trame à trame, distance d'édition et écart d'entropie des
+transcriptions en lettres, calculées avec [refrains](https://github.com/FredVoisin/refrains). 0 veut dire parfait ; la
+fitness d'un agent est son pire chant sur les quatre. L'agent est donc jugé **par le son**, pas par ses gestes.
+
+L'architecture de l'agent n'est pas fixée à l'avance. Une **GP typée** (Koza 1992, Montana 1995), en régime
+stationnaire (20 individus, 15 générations), compose des réseaux de neuromuse (`mlp`, `rmlp`, `som`) avec des
+opérateurs :
+- `chaine` : un second réseau apprend à corriger la prédiction du premier ;
+- `melange` : la moyenne de deux réseaux ;
+- `horloge k` : k « bosses » gaussiennes réparties sur la durée du chant, ajoutées aux entrées, comme une horloge à la
+  manière du noyau HVC des oiseaux chanteurs.
+
+L'agent décrit ici vient d'un essai **lamarckien** : un enfant hérite des poids appris par ses parents et les affine,
+au lieu de tout réapprendre comme dans le mode baldwinien (Hinton & Nowlan 1987). Certaines mutations agissent
+directement sur ces poids hérités, par exemple en élargissant une couche cachée sans changer la fonction du réseau
+(Net2Net, Chen et al. 2016).
+
+## L'agent
+
+```
+(horloge 27
+  (chaine (chaine (mlp 13)
+                  (chaine (mlp 19) (rmlp 15)))
+          (mlp 14)))
+```
+
+Quatre réseaux, chacun à une couche cachée, sont **composés en série** :
+
+```
+gestes t ─► mlp 13 ─► gestes' ─► mlp 19 ─► gestes'' ─► rmlp 15 ─► gestes''' ─► mlp 14 ─► gestes t+1
+             ▲                    ▲                     ▲  └ mémoire (15)        ▲
+   contexte : identité du chant (4 entrées) + horloge (27 bosses), le même pour les quatre réseaux
+```
+
+Une trame de gestes compte 5 valeurs entre 0 et 1 : P, vS, dS, LAR, BEC. La bronche droite reste fermée.
+
+| Réseau | Entrées | Couche cachée | Sorties | Plus grand poids (\|w\|) |
+|---|---|---|---|---|
+| `mlp 13` | 36 = 5 (gestes) + 4 (identité du chant) + 27 (horloge) | 13 | 5 | 9,3 |
+| `mlp 19` | 36 | 19 | 5 | 14,5 |
+| `rmlp 15` | 36 + 15 de mémoire (sa couche cachée au pas précédent) | 15 | 5 | 8,3 |
+| `mlp 14` | 36 | 14 | 5 | 6,4 |
+
+Cela fait environ 2 700 poids. Chaque réseau reçoit le même contexte : l'identité du chant (un vecteur *one-hot*, une
+entrée par chant) et les 27 bosses d'horloge. Le premier réseau prédit les gestes suivants ; chacun des trois autres
+reçoit la prédiction du précédent et la corrige. Le `rmlp` est un réseau d'Elman (1990) : sa couche cachée est
+recopiée et ajoutée à ses entrées au pas suivant.
+
+Le graphe de l'agent, produit par `write-agent-dot` (un cadre par réseau, les couches en colonnes, chaque synapse
+colorée selon son poids, du bleu au rouge en passant par le vert pâle, l'échelle étant propre à chaque réseau) montre
+des poids marqués dans le premier réseau. Le deuxième a le plus grand poids de l'agent (14,5), mais la plupart de ses
+synapses restent faibles en comparaison.
+
+**Résultats.**
+- **Fidélité par le son : 0,289**, la meilleure des quatre essais de cette série.
+- **Réappris de zéro**, le même arbre ne fait que **0,51** en moyenne sur 5 graines (0,49 à 0,57) : l'essentiel du
+  résultat tient aux poids hérités et affinés au fil des générations, pas seulement à l'architecture.
+- **Le meilleur score possible** est d'environ 0,13 : c'est celui de la transcription musculaire elle-même, jouée telle
+  quelle par le syrinx.
+- **À titre de comparaison**, chanter parfaitement un *autre* chant de pinson que celui demandé donnerait 0,41 à 0,51.
+- **Écoute du détail** : l'agent reproduit bien la tension vS, donc les hauteurs et le contour mélodique, mais mal la
+  pression P. Celle-ci, dans la transcription, alterne brutalement d'une trame à l'autre pour suivre les chutes de niveau
+  rapides du pinson, et l'agent en manque des notes.
+
+## To deep or not to deep ?
+
+La question s'est posée en regardant ce graphe. La réponse est : **pas au sens strict**, mais l'agent a une vraie
+profondeur.
+
+**Ce qui l'en rapproche :**
+- **Une profondeur fonctionnelle réelle.** Des gestes d'entrée aux gestes prédits, le signal traverse quatre réseaux,
+  soit 8 couches de poids et 4 couches cachées non linéaires. C'est au-delà du seuil d'environ 3 que retient
+  Schmidhuber (2015) pour parler de deep learning, avec sa « profondeur du chemin d'assignation de crédit ».
+- **Une architecture trouvée automatiquement.** La GP joue le rôle de la recherche d'architecture neuronale (*neural
+  architecture search*) ou de la neuroévolution.
+- **De la récurrence** (le `rmlp`, à la manière d'Elman) et un **codage distribué du temps** (les bosses d'horloge).
+- **Des poids transmis et affinés de génération en génération**, une forme d'apprentissage par transfert.
+
+**Ce qui l'en éloigne, et c'est décisif :**
+- **Pas d'apprentissage de bout en bout.** Dans une `chaine`, chaque réseau est appris séparément, par
+  rétropropagation, pour sa propre cible : les vrais gestes suivants. Le second apprend à corriger les prédictions déjà
+  figées du premier. Aucune erreur ne traverse la chaîne : le premier réseau ne reçoit jamais le signal d'erreur de la
+  sortie finale. C'est une **cascade de corrections**, proche du *stacked generalization* (Wolpert 1992) ou du
+  boosting, pas un réseau profond appris d'un seul tenant.
+- **Pas de représentations intermédiaires apprises.** Entre deux réseaux ne passent que 5 nombres, une prédiction de
+  gestes contrainte à ressembler aux vrais gestes. Le deep learning apprend au contraire des représentations
+  intermédiaires libres, de plus en plus abstraites.
+- **Une petite taille** : environ 2 700 poids, 13 à 19 neurones cachés par réseau.
+- **Des briques classiques** : perceptrons multicouches à sigmoïde logistique, réseau d'Elman, rétropropagation pas à
+  pas, sans normalisation, connexions résiduelles ni attention.
+
+**En résumé :** une architecture **profonde par sa structure**, trouvée par neuroévolution et héritée à la manière de
+Lamarck, mais **apprise étage par étage**. On peut la décrire comme une *cascade évoluée de réseaux peu profonds*.
+
+**Ce qui la ferait basculer**, si c'était le but :
+1. apprendre la chaîne de bout en bout, l'erreur finale remontant à travers tous les réseaux ;
+2. laisser passer entre les réseaux une couche cachée libre plutôt qu'une prédiction de gestes ;
+3. utiliser une brique de deep learning : neuromuse a une classe `transformer` (Vaswani et al. 2017 : décodeur,
+   attention multi-têtes, normalisation de couche, connexions résiduelles), entrée depuis dans la grammaire de la GP.
+
+## Hypothèse en cours : des rmlp à deux ou trois couches cachées
+
+Une autre voie vers la profondeur, plus proche du deep learning que la `chaine`, est de rendre **chaque réseau**
+plus profond : un `rmlp` à deux ou trois couches cachées, appris de bout en bout par rétropropagation. Entre ses
+couches passe alors une représentation **libre**, façonnée par l'erreur de sortie, et non une prédiction de gestes
+imposée.
+
+Un `rmlp` réinjecte l'activation d'une couche cachée dans ses entrées au pas suivant (c'est sa mémoire). Avec plusieurs
+couches, on peut choisir laquelle :
+- **la première** : la mémoire garde des traits proches de l'entrée (le geste, l'instant) ;
+- **la dernière** : elle garde des traits plus abstraits, plus proches de « où en suis-je dans le chant » ;
+- **plusieurs à la fois** : leurs activations sont mises bout à bout. `src/mlp.lisp` accepte désormais pour cela une
+  liste de couches dans `recurrent-layer`.
+
+**Premier test** (décembre 2026), hors GP, dans l'expérience la plus exigeante pour la mémoire : l'agent ne reçoit
+plus l'identité du chant, seulement les 10 premières trames du vrai chant comme amorce, et doit continuer seul. Avec
+200 époques et 3 graines par réseau :
+
+| Réseau | Fitness par le son : moyenne (min–max) |
+|---|---|
+| 1 couche de 16 | 0,541 (0,492–0,603) |
+| 1 couche de 24 | 0,539 (0,498–0,571) |
+| 2 couches de 12, mémoire sur la 1re | 0,533 (0,461–0,599) |
+| 2 couches de 12, mémoire sur la 2e | 0,528 (0,475–0,614) |
+| 2 couches de 12, mémoire sur les deux | **0,495** (0,428–0,554) |
+
+**Ce qu'on en tire, provisoirement :**
+- d'une graine à l'autre, un même réseau varie davantage (0,10 à 0,14) que les réseaux entre eux (0,05 sur les
+  moyennes) : avec 3 graines, aucune différence n'est établie ;
+- la variante qui réinjecte les deux couches est la seule qui ressorte un peu. C'est une piste à confirmer sur une
+  dizaine de graines ;
+- à nombre d'époques égal, deux couches apprennent un peu moins bien qu'une : avec la sigmoïde logistique et une
+  rétropropagation simple, le gradient s'atténue d'une couche à l'autre ;
+- la profondeur ne donne pas, à elle seule, de mémoire à long terme. Un `rmlp` apprend un pas à la fois, sans
+  rétropropagation dans le temps : rien ne lui apprend à garder l'amorce pendant 140 trames.
+
+**L'hypothèse à tester** : une feuille `rmlp` à deux ou trois couches dans la grammaire de la GP, avec les deux couches
+réinjectées, donnerait des agents plus profonds *et* appris de bout en bout à l'intérieur de chaque réseau. On
+obtiendrait alors un deep learning modeste mais réel au sein de chaque étage, que la `chaine` pourrait toujours
+composer. Trois couches n'ont pas encore été essayées. Pour une mémoire à long terme, il faudrait en plus une
+rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
+
+## Fichiers évoqués (non publiés)
+
+- le code de la GP des agents (grammaire typée, construction des agents, hérédité lamarckienne, mutations) ;
+- le modèle de syrinx porté en Lisp, la transcription musculaire par analyse-synthèse et la mesure de fidélité par le
+  son ;
+- l'enveloppe OSC des agents : sauvegarde, rechargement, jeu en temps réel vers Pure Data et vers le syrinx ;
+- les transcriptions des chants de pinson, tirées d'enregistrements non distribués ;
+- l'agent sauvé (`pinson-muscles-lamarck-2-evolue`) et son graphe (`.dot` et `.svg`) ;
+- le rapport de cette expérience (agents musculaires, Lamarck contre Baldwin, décembre 2026).
+
+Publics : `src/mlp.lisp` (classes `mlp` et `rmlp`), `src/som.lisp`, `src/transformer.lisp`, `src/fidelite.lisp`.
+
+## Références
+
+- Chen, T., Goodfellow, I. & Shlens, J. (2016). Net2Net: Accelerating learning via knowledge transfer. *International
+  Conference on Learning Representations (ICLR)*.
+- Elman, J. L. (1990). Finding structure in time. *Cognitive Science*, 14(2), 179–211.
+- Hinton, G. E. & Nowlan, S. J. (1987). How learning can guide evolution. *Complex Systems*, 1, 495–502.
+- Koza, J. R. (1992). *Genetic Programming: On the Programming of Computers by Means of Natural Selection*. MIT Press.
+- Laje, R., Gardner, T. J. & Mindlin, G. B. (2002). Neuromuscular control of vocalizations in birdsong: A model.
+  *Physical Review E*, 65, 051921.
+- Montana, D. J. (1995). Strongly typed genetic programming. *Evolutionary Computation*, 3(2), 199–230.
+- Schmidhuber, J. (2015). Deep learning in neural networks: An overview. *Neural Networks*, 61, 85–117.
+- Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł. & Polosukhin, I. (2017).
+  Attention is all you need. *Advances in Neural Information Processing Systems*, 30.
+- Voisin, F. *refrains* : morphologie et fidélité de séquences (classification, distance d'édition, entropie).
+  https://github.com/FredVoisin/refrains
+- Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241–259.
