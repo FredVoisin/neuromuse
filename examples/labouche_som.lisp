@@ -5,10 +5,14 @@
 ;;;; avec examples/labouche_spectrogramme.py a partir de labouche16k.wav (voir
 ;;;; examples/labouche.md).
 ;;;;
-;;;;   (load "examples/labouche_vecteurs.lisp")   ; *labouche-freqs*, *labouche-chants*
+;;;; labouche est un enregistrement de voix, continu (302,77 s, 30277 trames de
+;;;; 10 ms), traite comme une seule suite, sans decoupage : *LABOUCHE-FFT*.
+;;;;
+;;;;   (load "examples/labouche_vecteurs.lisp")   ; *labouche-fft*, *labouche-freqs*, *labouche-dt*
 ;;;;   (load "examples/labouche_som.lisp")        ; construit labouche-som
 ;;;;   (train-labouche-som)                       ; quelques epoques d'apprentissage
-;;;;   (labouche-som-winner (first (first *labouche-chants*)))  ; teste un vecteur
+;;;;   (labouche-som-winner (first *labouche-fft*))  ; teste un vecteur
+;;;;   (trace-labouche-activations)               ; trajectoire sur toute la suite
 ;;;;
 (in-package :neuromuse)
 
@@ -31,7 +35,6 @@
 (defun all-labouche-vectors ()
   "Les trames FFT de *LABOUCHE-FFT*."
   *labouche-fft*)
-  ;(apply #'append *labouche-chants*))
 
 (defun shuffled-indices (n)
   (let ((v (make-array n)))
@@ -46,10 +49,13 @@
 hasard a chaque epoque (un ordre fixe repete a l'identique favorise des
 solutions degenerees -- meme constat que pour le XOR, voir EXAMPLES.md)."
   (let* ((som (if (symbolp net) (symbol-value net) net))
+         ;; un vecteur Lisp : acces direct a la trame i (NTH sur 30277 trames
+         ;; coutait des centaines de millions de pas par epoque)
+         (vectors (coerce vectors 'simple-vector))
          (n (length vectors)))
     (dotimes (e epochs (values som))
       (dolist (i (shuffled-indices n))
-        (setf (input som) (coerce (nth i vectors) 'vector))
+        (setf (input som) (coerce (svref vectors i) 'vector))
         (learn som))
       (when verbose (format t "~&epoch ~D/~D~%" (1+ e) epochs)))))
 
@@ -62,7 +68,7 @@ VECTOR (un vecteur d'intensite a *LABOUCHE-SOM-INPUT* bandes)."
 
 
 (defun winner-sequence (chant &optional (net 'labouche-som))
-  "Indice (0..N-1, PAS les coordonnees (colonne ligne) de PINSON-SOM-WINNER)
+  "Indice (0..N-1, PAS les coordonnees (colonne ligne) de LABOUCHE-SOM-WINNER)
 du neurone gagnant de NET pour chaque frame de CHANT, dans l'ordre -- la
 trajectoire brute avant toute conversion en coordonnees de grille."
   (let ((som (if (symbolp net) (symbol-value net) net)))
@@ -71,22 +77,24 @@ trajectoire brute avant toute conversion en coordonnees de grille."
               (car (id (car (find-winner som)))))
             chant)))
 
-;; petit test de sanite : le premier vecteur de chaque chant, avant et apres
-;; apprentissage -- pas cense converger vers une carte topologiquement fine
-;; en si peu d'epoques, juste montrer que la boucle tourne et que
-;; PINSON-SOM-WINNER repond une case de la grille 12x12 a chaque fois.
+;; petit test de sanite : le premier vecteur, avant et apres apprentissage --
+;; pas cense converger vers une carte topologiquement fine en si peu
+;; d'epoques, juste montrer que la boucle tourne et que LABOUCHE-SOM-WINNER
+;; repond une case de la grille 12x12.
 ;;
-;;   (dolist (chant *labouche-fft*)
-;;     (format t "~&gagnant (avant) : ~S~%" (labouche-som-winner (first chant))))
+;;   (format t "~&gagnant (avant) : ~S~%" (labouche-som-winner (first *labouche-fft*)))
 ;;   (train-labouche-som :epochs 20)
-;;   (dolist (chant *labouche-fft*)
-;;     (format t "~&gagnant (apres) : ~S~%" (labouche-som-winner (first chant))))
+;;   (format t "~&gagnant (apres) : ~S~%" (labouche-som-winner (first *labouche-fft*)))
 
 #|
 ;; (defvar *stop* NIL)
 ;; GUI SOM
 (neuromuse-gui:gui 'labouche-som)
 ;;
+
+;; Notes d'essais anterieurs, obtenus avec une version precedente des donnees,
+;; decoupee en 3 *LABOUCHE-CHANTS* (variable et COMPARE-LABOUCHE-CHANTS-TRANSITIONS
+;; n'existent plus : labouche n'est plus decoupe) :
 
 ;; APPRENTISSAGE 1
 (print (time 
@@ -123,40 +131,34 @@ trajectoire brute avant toute conversion en coordonnees de grille."
 
 |#
 
-;;; Trace des output gagnants
-(defun trace-labouche-chants (&key (net 'labouche-som) (prefix "labouche-out"))
-  "Parcourt chacun des 3 chants de *PINSON-CHANTS*, SANS apprentissage et journalise
-l'activation de neurone gagnant a chaque frame via TRACE-ACTIVATION (src/read-write.lisp) : un fichier par chant, PREFIX1.lisp, PREFIX2.lisp, PREFIX3.lisp -- chacun
-ecrase au debut de l'appel (pas de :append d'un appel sur l'autre), puis
-rempli frame par frame. Relire un fichier avec READ-ACTIVATION-TRACE."
+;;; Trace des output gagnants, SANS apprentissage
+(defun trace-labouche-chants (&key (net 'labouche-som) (path "labouche-out.lisp")
+                                   (vectors *labouche-fft*))
+  "Parcourt VECTORS (toute la suite *LABOUCHE-FFT* par defaut), SANS
+apprentissage, et journalise dans PATH l'activation du neurone gagnant a chaque
+trame via TRACE-OUTPUT (src/read-write.lisp). PATH est ecrase au debut de
+l'appel, puis rempli trame par trame. Relire avec READ-ACTIVATION-TRACE."
   (let ((som (if (symbolp net) (symbol-value net) net)))
-    (loop for chant in *labouche-chants*
-          for i from 1
-          do (let ((path (format nil "~A~D.lisp" prefix i)))
-               (ignore-errors (delete-file path))
-               (dolist (frame chant)
-                 (setf (input som) (coerce frame 'vector))
-                 (find-winner som)
-		 (trace-output (neuromuse:path path)))))
+    (ignore-errors (delete-file path))
+    (dolist (frame vectors)
+      (setf (input som) (coerce frame 'vector))
+      (trace-output som path))
     (values som)))
 
-;;; Trace des activations SOM, SANS apprentissage : un fichier par chant
-(defun trace-labouche-activations (&key (net 'labouche-som) (prefix "labouche-trace-chant"))
-  "Parcourt chacun des 3 chants de *PINSON-CHANTS*, SANS apprentissage
-(FIND-WINNER seulement, pas LEARN -- NET reste tel quel), et journalise
-l'activation de NET a chaque frame via TRACE-ACTIVATION (src/read-write.lisp) :
-un fichier par chant, PREFIX1.lisp, PREFIX2.lisp, PREFIX3.lisp -- chacun
-ecrase au debut de l'appel (pas de :append d'un appel sur l'autre), puis
-rempli frame par frame. Relire un fichier avec READ-ACTIVATION-TRACE."
+;;; Trace des activations SOM, SANS apprentissage
+(defun trace-labouche-activations (&key (net 'labouche-som) (path "labouche-trace.lisp")
+                                        (vectors *labouche-fft*))
+  "Parcourt VECTORS (toute la suite *LABOUCHE-FFT* par defaut), SANS
+apprentissage (FIND-WINNER seulement, pas LEARN -- NET reste tel quel), et
+journalise dans PATH l'activation de NET a chaque trame via TRACE-ACTIVATION
+(src/read-write.lisp). PATH est ecrase au debut de l'appel, puis rempli trame
+par trame. Relire avec READ-ACTIVATION-TRACE."
   (let ((som (if (symbolp net) (symbol-value net) net)))
-    (loop for chant in *labouche-chants*
-          for i from 1
-          do (let ((path (format nil "~A~D.lisp" prefix i)))
-               (ignore-errors (delete-file path))
-               (dolist (frame chant)
-                 (setf (input som) (coerce frame 'vector))
-                 (find-winner som)
-                 (trace-activation som path))))
+    (ignore-errors (delete-file path))
+    (dolist (frame vectors)
+      (setf (input som) (coerce frame 'vector))
+      (find-winner som)
+      (trace-activation som path))
     (values som)))
 
 ;; trace activation SOM
