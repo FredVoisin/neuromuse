@@ -90,8 +90,8 @@ synapses restent faibles en comparaison.
 
 ## To deep or not to deep ?
 
-La question s'est posée de savoir si cetteb architecture obtenue relève du "deep-learning". La réponse est oui, mais
-**pas au sens strict**, mais l'agent a une bien une profondeur.
+La question s'est posée de savoir si cette architecture obtenue relève du "deep-learning". La réponse est oui, mais
+**pas au sens strict** : l'agent a bien une profondeur.
 
 **Ce qui l'en rapproche :**
 - Des gestes d'entrée aux gestes prédits, le signal traverse quatre réseaux, soit **8 couches de poids et 4 couches cachées
@@ -122,6 +122,15 @@ Lamarck, mais **apprise étage par étage**. C'est donc plutôt une *cascade év
 2. laisser passer entre les réseaux une couche cachée libre plutôt qu'une prédiction de gestes ;
 3. utiliser une brique de deep learning : neuromuse a une classe `transformer` (Vaswani et al. 2017 : décodeur,
    attention multi-têtes, normalisation de couche, connexions résiduelles), qui peut entrer dans la grammaire de la GP.
+
+> **Note : le GPU ne sert à rien ici.** Tout le calcul se fait sur le processeur, dans SBCL : la GP, l'apprentissage
+> des réseaux, le modèle de syrinx et l'analyse des sons. Les réseaux sont minuscules (quelques milliers de poids) et
+> appris un exemple à la fois, si bien que les transferts vers une carte graphique coûteraient plus que le calcul
+> lui-même. Les essais faits sur la machine `frog` (GTX 950M) l'ont montré : à la taille réelle des réseaux de
+> neuromuse, le code en listes est environ 40 fois plus rapide que le calcul matriciel par BLAS (`mgl-mat`), et la voie
+> CUDA n'a de toute façon pas pu être utilisée depuis Lisp sur cette carte. Ce qui compte, c'est le
+> nombre de cœurs (les évaluations de la GP se répartissent sur plusieurs fils) et leur fréquence. Un transformer ou des
+> réseaux beaucoup plus grands changeraient la donne ; pas les agents décrits ici.
 
 ## Hypothèse en cours : des rmlp à deux ou trois couches cachées
 
