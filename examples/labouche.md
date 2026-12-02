@@ -10,6 +10,10 @@
 les deux CSV font environ 27 Mo chacun. Ce document explique comment ils ont été obtenus, et
 `labouche_spectrogramme.py` les refait à l'identique à partir de `labouche16k.wav`.
 
+`labouche_som.lisp` (une SOM 12 × 12) charge `labouche_vecteurs.lisp` : il faut donc d'abord le refaire avec le script.
+Ce fichier a été dans le dépôt du 2 décembre 2026 (commit `ced6149`, version d'origine avec les fréquences décalées)
+jusqu'à son retrait le même jour.
+
 ## La chaîne de fabrication
 
 | Étape | Fichier | Contenu |

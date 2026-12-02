@@ -1,5 +1,9 @@
 ;;;; labouche_som.lisp - Carte auto-organisatrice (SOM) 12x12 pour apprentissage
-;;;; de labouche (fft): 128 entrees.
+;;;; de labouche (fft): 127 entrees, une par bande de 125 a 8000 Hz.
+;;;;
+;;;; examples/labouche_vecteurs.lisp n'est pas dans le depot (27 Mo) : le refaire
+;;;; avec examples/labouche_spectrogramme.py a partir de labouche16k.wav (voir
+;;;; examples/labouche.md).
 ;;;;
 ;;;;   (load "examples/labouche_vecteurs.lisp")   ; *labouche-freqs*, *labouche-chants*
 ;;;;   (load "examples/labouche_som.lisp")        ; construit labouche-som
@@ -14,7 +18,7 @@
 
 (defparameter *labouche-som-side* 12 "cote de la grille carree.")
 (defparameter *labouche-som-size* (* *labouche-som-side* *labouche-som-side*) "144 neurones.")
-(defparameter *labouche-som-input* (length *labouche-freqs*) "128 bandes FFT.")
+(defparameter *labouche-som-input* (length *labouche-freqs*) "127 bandes de 125 a 8000 Hz : une par valeur d'une trame.")
 
 (unless (and (boundp 'labouche-som) (ann-p labouche-som))
   (make-instance 'som :name 'labouche-som
@@ -51,7 +55,7 @@ solutions degenerees -- meme constat que pour le XOR, voir EXAMPLES.md)."
 
 (defun labouche-som-winner (vector &optional (net 'labouche-som))
   "Coordonnees (colonne ligne) sur la grille du neurone gagnant de NET pour
-VECTOR (un vecteur d'intensite a *PINSON-SOM-INPUT* bandes)."
+VECTOR (un vecteur d'intensite a *LABOUCHE-SOM-INPUT* bandes)."
   (let ((som (if (symbolp net) (symbol-value net) net)))
     (setf (input som) (coerce vector 'vector))
     (2d (car (id (car (find-winner som)))) (length (net som)))))
