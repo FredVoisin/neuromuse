@@ -174,18 +174,6 @@ obtiendrait alors un deep learning modeste mais réel au sein de chaque étage, 
 composer. Trois couches n'ont pas encore été essayées. Pour une mémoire à long terme, il faudrait en plus une
 rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 
-## Fichiers non publiés
-
-- le code de la GP des agents (grammaire typée, construction des agents, hérédité lamarckienne, mutations) ;
-- le modèle de syrinx porté en Lisp, la transcription musculaire par analyse-synthèse et la mesure de fidélité par le
-  son ;
-- l'enveloppe OSC des agents : sauvegarde, rechargement, jeu en temps réel vers Pure Data et vers le syrinx ;
-- les transcriptions des chants de pinson, tirées d'enregistrements non distribués ;
-- l'agent oiseau (`pinson-muscles-lamarck-2-evolue`) ;
-- le rapport détaillé de cette expérience (agents musculaires, Lamarck contre Baldwin, décembre 2026).
-
-Publics : `src/mlp.lisp` (classes `mlp` et `rmlp`), `src/som.lisp`, `src/transformer.lisp`, `src/fidelite.lisp`.
-
 ## Références
 
 - Chen, T., Goodfellow, I. & Shlens, J. (2016). Net2Net: Accelerating learning via knowledge transfer. *International
