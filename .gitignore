@@ -24,3 +24,9 @@
 /*.dot
 /*.png
 /*.svg
+
+# donnees labouche (27 Mo chacune) : refaites par examples/labouche_spectrogramme.py, voir examples/labouche.md
+examples/labouche.txt
+examples/labouche128.csv
+examples/labouche16k.csv
+examples/labouche_vecteurs.lisp
