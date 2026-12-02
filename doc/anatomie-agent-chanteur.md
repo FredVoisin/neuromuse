@@ -1,18 +1,16 @@
 # Anatomie d'un agent chanteur : to deep or not to deep ?
 
-*Exemple indicatif, décembre 2026.* Ce document décrit un agent produit par la programmation génétique (GP) des agents
-oiseaux de neuromuse. Les fichiers dont il parle (le code de la GP, le modèle de syrinx en Lisp, les transcriptions des
-chants, l'agent sauvé et son graphe) ne sont pas publiés pour l'instant ; ils sont seulement évoqués ici.
+*Exemple indicatif, décembre 2026.* Ce document décrit les principes d'un agent produit par programmation génétique
+d'agents 'oiseaux' de neuromuse.
 
 ## L'expérience
 
-Des enregistrements de chants de pinson, faits par Fred Voisin, ont été transcrits trame par trame (une trame toutes
-les 17,4 ms) en hauteur et niveau du pic spectral, entre 1,6 et 8,8 kHz. Ces transcriptions ont ensuite été
-traduites en **gestes musculaires** du syrinx, l'organe vocal des oiseaux, modélisé d'après Laje, Gardner & Mindlin
-(2002) : pression de l'air (P), tension et adduction des labres de la bronche gauche (vS, dS), ouverture du larynx (LAR)
-et du bec (BEC). Cette « transcription musculaire » a été obtenue par **analyse-synthèse** : pour chaque trame, on
-cherche les gestes qui, joués par le modèle à partir de son état réel à cet instant, redonnent la hauteur et le niveau
-transcrits.
+Des enregistrements de chants de pinson ont été transcrits trame par trame (une trame toutes les 17,4 ms) en hauteur 
+et niveau du pic spectral, entre 1,6 et 8,8 kHz. Ces transcriptions ont ensuite été traduites en **gestes musculaires** 
+du syrinx, modélisés d'après Laje, Gardner & Mindlin (2002) : pression de l'air (P), tension et adduction des labres de 
+la bronche gauche (vS, dS), ouverture du larynx (LAR) et du bec (BEC). Cette « transcription musculaire » a été obtenue 
+par **analyse-synthèse** : pour chaque trame, on cherche les gestes qui, joués par le modèle à partir de son état réel 
+à cet instant, redonnent la hauteur et le niveau transcrits.
 
 Un *agent* apprend à prédire les gestes de la trame suivante à partir de ceux de la trame courante. On le juge en le
 faisant chanter seul : on lui donne la première trame d'un chant, puis chaque prédiction devient sa nouvelle entrée.
@@ -71,51 +69,50 @@ des poids marqués dans le premier réseau. Le deuxième a le plus grand poids d
 synapses restent faibles en comparaison.
 
 **Résultats.**
-- **Fidélité par le son : 0,289**, la meilleure des quatre essais de cette série.
-- **Réappris de zéro**, le même arbre ne fait que **0,51** en moyenne sur 5 graines (0,49 à 0,57) : l'essentiel du
-  résultat tient aux poids hérités et affinés au fil des générations, pas seulement à l'architecture.
+- **Fidélité par le son : 0,289**, la meilleure obtenue.
+- **Réappris de zéro**, le même 'arbre' ne fait que **0,51** en moyenne sur 5 graines (0,49 à 0,57) : l'essentiel du
+  résultat tient donc aux poids hérités et affinés au fil des générations, pas seulement à l'architecture.
 - **Le meilleur score possible** est d'environ 0,13 : c'est celui de la transcription musculaire elle-même, jouée telle
   quelle par le syrinx.
 - **À titre de comparaison**, chanter parfaitement un *autre* chant de pinson que celui demandé donnerait 0,41 à 0,51.
 - **Écoute du détail** : l'agent reproduit bien la tension vS, donc les hauteurs et le contour mélodique, mais mal la
   pression P. Celle-ci, dans la transcription, alterne brutalement d'une trame à l'autre pour suivre les chutes de niveau
-  rapides du pinson, et l'agent en manque des notes.
+  rapides du pinson, l'agent manque des notes.
 
 ## To deep or not to deep ?
 
-La question s'est posée en regardant ce graphe. La réponse est : **pas au sens strict**, mais l'agent a une vraie
-profondeur.
+La question s'est posée de savoir si cetteb architecture obtenue relève du "deep-learning". La réponse est oui, mais
+**pas au sens strict**, mais l'agent a une bien une profondeur.
 
 **Ce qui l'en rapproche :**
-- **Une profondeur fonctionnelle réelle.** Des gestes d'entrée aux gestes prédits, le signal traverse quatre réseaux,
-  soit 8 couches de poids et 4 couches cachées non linéaires. C'est au-delà du seuil d'environ 3 que retient
-  Schmidhuber (2015) pour parler de deep learning, avec sa « profondeur du chemin d'assignation de crédit ».
-- **Une architecture trouvée automatiquement.** La GP joue le rôle de la recherche d'architecture neuronale (*neural
-  architecture search*) ou de la neuroévolution.
-- **De la récurrence** (le `rmlp`, à la manière d'Elman) et un **codage distribué du temps** (les bosses d'horloge).
-- **Des poids transmis et affinés de génération en génération**, une forme d'apprentissage par transfert.
+- Des gestes d'entrée aux gestes prédits, le signal traverse quatre réseaux, soit **8 couches de poids et 4 couches cachées
+  non linéaires**. C'est au-delà du seuil d'environ 3 que mentionne Schmidhuber (2015) pour parler de deep learning, avec sa
+  « profondeur du chemin d'assignation de crédit ».
+- La GP joue le rôle de la **recherche d'architecture neuronale (*neural architecture search*)** ou de la neuroévolution.
+- **La récurrence** (le `rmlp`, à la Elman) et un **codage distribué du temps** (avec les bosses d'horloge).
+- **Des poids transmis et affinés de génération en génération** constituent une forme d'apprentissage par transfert.
 
 **Ce qui l'en éloigne, et c'est décisif :**
-- **Pas d'apprentissage de bout en bout.** Dans une `chaine`, chaque réseau est appris séparément, par
+- **Il n'y a pas d'apprentissage de bout en bout.** Dans une `chaine`, chaque réseau est appris séparément, par
   rétropropagation, pour sa propre cible : les vrais gestes suivants. Le second apprend à corriger les prédictions déjà
   figées du premier. Aucune erreur ne traverse la chaîne : le premier réseau ne reçoit jamais le signal d'erreur de la
   sortie finale. C'est une **cascade de corrections**, proche du *stacked generalization* (Wolpert 1992) ou du
   boosting, pas un réseau profond appris d'un seul tenant.
-- **Pas de représentations intermédiaires apprises.** Entre deux réseaux ne passent que 5 nombres, une prédiction de
+- **Ni de représentations intermédiaires apprises.** Entre deux réseaux ne passent que 5 nombres, une prédiction de
   gestes contrainte à ressembler aux vrais gestes. Le deep learning apprend au contraire des représentations
   intermédiaires libres, de plus en plus abstraites.
-- **Une petite taille** : environ 2 700 poids, 13 à 19 neurones cachés par réseau.
-- **Des briques classiques** : perceptrons multicouches à sigmoïde logistique, réseau d'Elman, rétropropagation pas à
+- **La taille** : environ 2 700 poids, 13 à 19 neurones cachés par réseau.
+- **Les briques sont classiques** : perceptrons multicouches à sigmoïde logistique, réseau d'Elman, rétropropagation pas à
   pas, sans normalisation, connexions résiduelles ni attention.
 
-**En résumé :** une architecture **profonde par sa structure**, trouvée par neuroévolution et héritée à la manière de
-Lamarck, mais **apprise étage par étage**. On peut la décrire comme une *cascade évoluée de réseaux peu profonds*.
+**En résumé :** il s'agit d'une architecture **profonde par sa structure**, trouvée par neuroévolution et héritée à la manière de
+Lamarck, mais **apprise étage par étage**. C'est donc plutôt une *cascade évoluée de réseaux peu profonds*.
 
-**Ce qui la ferait basculer**, si c'était le but :
+**Pour en faire du deep-learning**, il reste à :
 1. apprendre la chaîne de bout en bout, l'erreur finale remontant à travers tous les réseaux ;
 2. laisser passer entre les réseaux une couche cachée libre plutôt qu'une prédiction de gestes ;
 3. utiliser une brique de deep learning : neuromuse a une classe `transformer` (Vaswani et al. 2017 : décodeur,
-   attention multi-têtes, normalisation de couche, connexions résiduelles), entrée depuis dans la grammaire de la GP.
+   attention multi-têtes, normalisation de couche, connexions résiduelles), qui peut entrer dans la grammaire de la GP.
 
 ## Hypothèse en cours : des rmlp à deux ou trois couches cachées
 
@@ -159,15 +156,15 @@ obtiendrait alors un deep learning modeste mais réel au sein de chaque étage, 
 composer. Trois couches n'ont pas encore été essayées. Pour une mémoire à long terme, il faudrait en plus une
 rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 
-## Fichiers évoqués (non publiés)
+## Fichiers non publiés
 
 - le code de la GP des agents (grammaire typée, construction des agents, hérédité lamarckienne, mutations) ;
 - le modèle de syrinx porté en Lisp, la transcription musculaire par analyse-synthèse et la mesure de fidélité par le
   son ;
 - l'enveloppe OSC des agents : sauvegarde, rechargement, jeu en temps réel vers Pure Data et vers le syrinx ;
 - les transcriptions des chants de pinson, tirées d'enregistrements non distribués ;
-- l'agent sauvé (`pinson-muscles-lamarck-2-evolue`) et son graphe (`.dot` et `.svg`) ;
-- le rapport de cette expérience (agents musculaires, Lamarck contre Baldwin, décembre 2026).
+- l'agent oiseau (`pinson-muscles-lamarck-2-evolue`) ;
+- le rapport détaillé de cette expérience (agents musculaires, Lamarck contre Baldwin, décembre 2026).
 
 Publics : `src/mlp.lisp` (classes `mlp` et `rmlp`), `src/som.lisp`, `src/transformer.lisp`, `src/fidelite.lisp`.
 
