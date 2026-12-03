@@ -57,7 +57,7 @@ Because it's the second mother language of the author, learned at Ircam undergro
 Elman. Its recurrent feedback comes from a hidden layer's activation, not the output layer's. See [doc/rmlp-elman-vs-jordan.md](doc/rmlp-elman-vs-jordan.md) for a structural and behavioral test. This question because the loops levels could be confusing while digging ;)
 
 - **To deep or not to deep?**  
-Is a singing agent, evolved by genetic programming from neuromuse's networks, deep learning? Structurally deep (several networks in series), but trained stage by stage rather than end to end: rather an evolved cascade of shallow networks. See [doc/anatomie-agent-chanteur.md](doc/anatomie-agent-chanteur.md) (in French), *Anatomie d'un agent chanteur : to deep or not to deep ?*
+Through one example, a singing agent built from neuromuse's original networks, this suggests that neuromuse was empirically approaching, in the 2000s, what would only later be called deep learning. But it did so with the means of the time, that is in (too) small steps: on a PowerBook G3 "Pismo" of the early 2000s, the experiment described would have taken weeks of computation; today it takes a few hours. See [doc/anatomie-agent-chanteur.md](doc/anatomie-agent-chanteur.md) (in French), *Anatomie d'un agent chanteur : to deep or not to deep ?*
 
 
 ## Quick Start
