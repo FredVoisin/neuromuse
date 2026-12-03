@@ -12,6 +12,11 @@ Key influences: David Wessel and Adrian Freed at UC Berkeley's CNMAT inspired th
 
 Both works demonstrated the viability of real-time neural systems in performance, running in MCL on Mac OS 9 on PowerPC laptops (a PowerBook G3 "Pismo" for L'Écarlate) at symbolic (MIDI) resolution.
 
+**On the web since 2002.** neuromuse has had its own pages since 2002, archived by the Internet Archive (Wayback Machine):
+- [fredvoisin.com/neuromuse](https://web.archive.org/web/20021107044922/http://www.fredvoisin.com:80/neuromuse/index.html), captured on 7 November 2002;
+- [www.neuromuse.net](https://web.archive.org/web/20021106103108/http://www.neuromuse.net/), captured on 6 November 2002 (redirecting to the page above);
+- [neuromuse.org](https://web.archive.org/web/20030905055120/http://neuromuse.org/), captured from 5 September 2003; [full page](https://web.archive.org/web/20040115015231/http://www.neuromuse.org/) on 15 January 2004.
+
 ## 2003: neurOMuse, an OpenMusic library
 
 At CIRM (Nice), neuromuse was packaged as **neurOMuse v1**, a library for OpenMusic 4.7 / MCL 5 (release archive dated 26 September 2003), preserved in [`legacy/neuromuse-2003-openmusic/`](../legacy/neuromuse-2003-openmusic/). The same year saw a demo/workshop at National Taiwan University, Taipei.
@@ -99,7 +104,8 @@ bringing neuromuse's historical sources online is acknowledged in the [Contribut
 |---|---|
 | 1999 | First perceptron written in MCL/OpenMusic at IRCAM |
 | 2001 | "Taire", neuromimetic version ([Fred Voisin](https://www.fredvoisin.com/articles/12-la-musique-de-taire-version-neuromimetique.html)) & "L'Écarlate" ([Ircam](https://ressources.ircam.fr/fr/media/x218df0_lecarlate-myriam-gourfink-kasper-t-toeplit)) premieres |
-| 2003 | [neurOMuse v1](../legacy/neuromuse-2003-openmusic/), OpenMusic library (CIRM) |
+| 2002 | Web pages: [fredvoisin.com/neuromuse](https://web.archive.org/web/20021107044922/http://www.fredvoisin.com:80/neuromuse/index.html), [neuromuse.net](https://web.archive.org/web/20021106103108/http://www.neuromuse.net/) (Wayback Machine) |
+| 2003 | [neurOMuse v1](../legacy/neuromuse-2003-openmusic/), OpenMusic library (CIRM); [neuromuse.org](https://web.archive.org/web/20030905055120/http://neuromuse.org/) online |
 | 2004–2005 | Max/Pd ports; CIRM residencies; Ars Electronica talk |
 | 2006–2008 | ROSOM agents in C and Java on distributed ARM (Calao) boards, "Symphonie des machines" ([gallery](GALLERY.md#symphonie-des-machines-2006)); "Last Manoeuvres in the Dark" at Palais de Tokyo ([credits](https://www.opasquet.fr/last-manoeuvres-in-the-dark/), [Robin Meier](https://robinmeier.net/?p=37), [review](https://we-make-money-not-art.com/palais_de_tokyo_built_in/), [gallery](GALLERY.md#last-manoeuvres-in-the-dark-2008)) |
 | 2007+ | Teaching at Conservatoire de Montbéliard |
