@@ -189,6 +189,6 @@ rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 - Schmidhuber, J. (2015). Deep learning in neural networks: An overview. *Neural Networks*, 61, 85–117.
 - Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł. & Polosukhin, I. (2017).
   Attention is all you need. *Advances in Neural Information Processing Systems*, 30.
-- Voisin, F. *refrains* : morphologie et fidélité de séquences (classification, distance d'édition, entropie).
+- Voisin, F. *refrains* : morphologie et similarité de séquences (classification, distance d'édition, entropie).
   https://github.com/FredVoisin/refrains
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241–259.
