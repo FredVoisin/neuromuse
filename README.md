@@ -175,7 +175,7 @@ Open issues and PRs welcome. Known items:
 
 ## Contributors
 
-neuromuse was written by Fred Voisin, together with collaborators over the years
+neuromuse was written by Fred Voisin ([ORCID 0000-0002-7879-5304](https://orcid.org/0000-0002-7879-5304)), together with collaborators over the years
 (details in [HISTORY.md](doc/HISTORY.md#key-collaborators)):
 
 - **Robin Meier** — [composer](https://robinmeier.net), Max/MSP specialist, co-author of foundational papers and pieces of code
@@ -190,7 +190,8 @@ neuromuse was written by Fred Voisin, together with collaborators over the years
 
 ## License
 
-- **Code** (`src/`, `examples/`, `tests/`…): GPL-3.0. See [LICENSE](LICENSE).
+- **Code** (`src/`, `examples/`, `tests/`…): GPL-3.0-or-later (GNU GPL version 3, or at your option any later
+  version). See [LICENSE](LICENSE).
 - **Documentation** (`doc/`) and **images** (`img/`), unless otherwise stated:
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Creative Commons
   Attribution-NonCommercial-ShareAlike 4.0 International). You may share and adapt them for non-commercial purposes,

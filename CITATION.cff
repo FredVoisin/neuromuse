@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use neuromuse, please cite it as below. / Si vous utilisez neuromuse, merci de le citer ainsi."
+type: software
+title: "neuromuse"
+abstract: >-
+  Artificial neural networks for music and artistic production with
+  real-time applications: a Common Lisp library (multilayer perceptrons,
+  recurrent networks, self-organizing maps, transformer), developed since 1999.
+authors:
+  - family-names: "Voisin"
+    given-names: "Frédéric"
+    orcid: "https://orcid.org/0000-0002-7879-5304"
+repository-code: "https://github.com/FredVoisin/neuromuse"
+license: GPL-3.0-or-later
+keywords:
+  - neural networks
+  - Common Lisp
+  - computer music
+  - self-organizing maps
+  - real-time
+  - generative art

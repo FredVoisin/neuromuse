@@ -1,5 +1,7 @@
 # Anatomie d'un agent chanteur : to deep or not to deep ?
 
+**Frédéric Voisin** · [ORCID 0000-0002-7879-5304](https://orcid.org/0000-0002-7879-5304)
+
 *Exemple indicatif, décembre 2026.* Ce document décrit les principes d'un agent produit par programmation génétique
 d'agents 'oiseaux' de neuromuse, **avec les éléments de code existant dès l'origine du projet (~2000)**.
 
