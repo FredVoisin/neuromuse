@@ -35,12 +35,6 @@ those of the git history: *online since* is the first commit of the document, *l
 | [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
 | [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: freeing ports held by a Lisp image | FR | not yet published | — |
 
-## Studies
-
-| Document | What it is | Lang. | Online since | Last update |
-|---|---|---|---|---|
-| [anatomie-agent-chanteur.md](anatomie-agent-chanteur.md) | *Anatomie d'un agent chanteur : to deep or not to deep ?* A singing agent, and how close it comes to deep learning | FR | 2026-12-03 | 2026-12-03 |
-
 ## Notes
 
 | Document | What it is | Lang. | Online since | Last update |
