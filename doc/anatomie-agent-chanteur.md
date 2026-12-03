@@ -1,7 +1,7 @@
 # Anatomie d'un agent chanteur : to deep or not to deep ?
 
 *Exemple indicatif, décembre 2026.* Ce document décrit les principes d'un agent produit par programmation génétique
-d'agents 'oiseaux' de neuromuse, **avec les éléments de codes existant dès l'origine du projet (~2000)**.
+d'agents 'oiseaux' de neuromuse, **avec les éléments de code existant dès l'origine du projet (~2000)**.
 
 <p align="center">
   <img src="../img/anatomie-agent-chanteur.svg" alt="Graphe de l'agent pinson-muscles-lamarck-2-evolue : quatre réseaux en série (mlp 13, mlp 19, rmlp 15, mlp 14), chacun dans un cadre, couches en colonnes, synapses colorées du bleu au rouge selon leur poids" width="100%">
