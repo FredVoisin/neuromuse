@@ -211,6 +211,77 @@ obtiendrait alors un deep learning modeste mais réel au sein de chaque étage, 
 composer. Trois couches n'ont pas encore été essayées. Pour une mémoire à long terme, il faudrait en plus une
 rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 
+## Essai : le transformer dans la grammaire de la GP (décembre 2026)
+
+La feuille `transformer` (2 à 4 têtes, dk = 8, fenêtre de 8 à 32 trames, une couche) a été ajoutée à la grammaire,
+puis l'expérience sans identité (amorce de 10 trames) a été refaite : 4 évolutions de 15 générations, 2 en Lamarck et
+2 en Baldwin, menées en parallèle : environ 30 heures de calcul en tout, 12 h 30 du début à la fin. Chaque meilleur agent est ensuite réentraîné de zéro sur 5 graines ; la
+note est la moyenne de ces 5 fidélités (plus bas = mieux), comparée aux mêmes évolutions sans transformer :
+
+| Essai | Agent final (le meilleur de l'évolution, réentraîné) | Avec transformer | Sans transformer |
+|---|---|---|---|
+| Lamarck 1 | `(horloge 16 (horloge 28 (mlp 14)))` | 0,513 | 0,528 |
+| Lamarck 2 | `(horloge 28 (horloge 30 (rmlp 12)))` | 0,509 | **0,484** |
+| Baldwin 1 | `(horloge 28 (chaine (mlp 18) (chaine (rmlp 17) (mlp 7))))` | **0,463** (0,434–0,480) | 0,519 |
+| Baldwin 2 | `(chaine (horloge 13 (chaine (horloge 28 (mlp 12)) (transformer 3 8 21 1))) (horloge 26 (rmlp 14)))` | 0,503 (0,439–0,591) | 0,528 |
+
+- **Le meilleur agent des huit évolutions (0,463) n'a pas de transformer** : une horloge qui pilote une chaîne de
+  trois petits réseaux.
+- **Un seul agent final garde un transformer** (Baldwin 2, 3 têtes, fenêtre de 21 trames, au milieu d'une chaîne),
+  avec une note moyenne et très variable d'une graine à l'autre (0,44 à 0,59).
+- En moyenne, les évolutions avec transformer font un peu mieux (0,497 contre 0,515), mais avec deux évolutions par
+  mode, l'écart reste dans le bruit, et le gain le plus net vient d'un agent qui n'en contient pas.
+- À ces tailles (un pinson, 4 chants, 200 époques par réseau neuf), l'évolution préfère presque toujours de petits
+  `mlp` et `rmlp` sous des horloges : le transformer coûte 3 à 9 fois plus de calcul qu'un `rmlp` pour ce qu'il
+  apporte.
+
+## Proposition : une architecture sans GP
+
+Les essais désignent ce qui compte : une **horloge** (toutes les évolutions l'ont gardée), de **petits réseaux**
+récurrents, et une façon de savoir **quel chant** continuer. C'est ce dernier point qui manque aux agents sans
+identité : ils doivent le deviner à partir des 10 trames de l'amorce, et rien dans leur apprentissage, pas à pas, ne
+le leur apprend. La proposition qui suit, à tester, compose à la main les classes de neuromuse en donnant à chacune le
+rôle où elle est la plus forte.
+
+```
+ amorce (10 trames) ──► transformer « reconnaisseur » ──► contexte c (4 valeurs, figé après l'amorce)
+                                                                  │
+ horloge (28 bosses sur 133 trames) ──────────────────────────────┤
+                                                                  ▼
+ gestes(t) ─────────────────────────────────────► rmlp « chanteur », 2 couches cachées (12, 12), les deux réinjectées
+                                                                  │
+                                                                  ▼
+                                                     auto-assoc « garde-fou » ──► gestes(t+1) ──► syrinx
+```
+
+1. **L'horloge** : les 28 bosses gaussiennes d'`horloge`, réparties sur la longueur moyenne du chant (133 trames).
+   Elle donne au chanteur sa position dans le chant, ce qu'un réseau appris pas à pas ne sait pas mesurer seul.
+2. **Le reconnaisseur : un `transformer`** (2 têtes, dk = 8, une couche), dont la **fenêtre est exactement l'amorce**
+   (10 trames). C'est là que l'attention sert vraiment : elle compare entre elles toutes les trames de l'amorce, alors
+   que dans les agents de la GP, la fenêtre (8 à 32 trames) glissait le long d'un chant de 133 trames et perdait
+   l'amorce de vue. Il est appris, en supervisé, à rendre pour chaque amorce la probabilité de chacun des 4 chants
+   (`out-size` 4) : l'identité est connue pendant l'apprentissage, jamais pendant le jeu. Sa sortie, calculée une
+   fois à la fin de l'amorce, devient un contexte c constant pour tout le reste du chant. Alternative plus légère à
+   comparer : une `som` (contre-propagation), où la suite des gagnants de l'amorce désigne le chant.
+3. **Le chanteur : un `rmlp` à deux couches cachées de 12**, les deux réinjectées (la variante la meilleure du test
+   hors GP, 0,495). Entrées : gestes(t), horloge(t) et c ; sortie : gestes(t+1). C'est l'ancien agent *avec* identité,
+   à ceci près que l'identité est maintenant déduite de l'amorce. Pour l'habituer à ses propres erreurs, qui
+   s'accumulent quand il chante seul, on peut bruiter ses entrées pendant l'apprentissage.
+4. **Le garde-fou : un `auto-assoc`** appris sur les vraies trames de gestes. À chaque pas, la prédiction lui est
+   présentée et c'est sa reconstruction (`run-auto-assoc`) qui part vers le syrinx : comme dans *L'Écarlate* (2001),
+   il ramène une trame vers les situations apprises, ce qui devrait limiter la dérive. La distance entre la
+   prédiction et sa reconstruction donne en plus un signal de confiance, utilisable en concert.
+
+**Ce que l'on peut en attendre**, sans garantie : les agents de la GP *avec* identité obtenaient environ 0,43 en
+moyenne sur deux des quatre essais (mesure sur le chant entier, donc pas strictement comparable), ceux *sans*
+identité 0,46 à 0,53. Si le reconnaisseur retrouve le bon chant à partir de l'amorce, le chanteur se retrouve dans le
+cas avec identité, et la proposition devrait passer sous le meilleur agent sans identité (0,463). Le test à faire :
+d'abord le taux de reconnaissance du transformer seul (4 chants, amorces bruitées), puis la fidélité de l'ensemble,
+sur 10 graines, contre `(horloge 28 (chaine (mlp 18) (chaine (rmlp 17) (mlp 7))))`.
+
+**Ce qui reste hors de portée** : aucune pièce n'est apprise de bout en bout avec les autres, et il n'y a pas de
+rétropropagation dans le temps. La mémoire à long terme vient de l'horloge et du contexte c, pas de l'apprentissage.
+
 ## Références
 
 - Chen, T., Goodfellow, I. & Shlens, J. (2016). Net2Net: Accelerating learning via knowledge transfer. *International
