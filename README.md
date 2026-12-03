@@ -190,7 +190,12 @@ neuromuse was written by Fred Voisin, together with collaborators over the years
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+- **Code** (`src/`, `examples/`, `tests/`…): GPL-3.0. See [LICENSE](LICENSE).
+- **Documentation** (`doc/`) and **images** (`img/`), unless otherwise stated:
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Creative Commons
+  Attribution-NonCommercial-ShareAlike 4.0 International). You may share and adapt them for non-commercial purposes,
+  crediting Frédéric Voisin and distributing your adaptations under the same license. Figures reproduced from other
+  works keep their own license, as stated in their captions.
 
 ---
 

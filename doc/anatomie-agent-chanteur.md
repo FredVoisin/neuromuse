@@ -219,3 +219,7 @@ rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 - Voisin, F. *refrains* : morphologie et similarité de séquences (classification, distance d'édition, entropie).
   https://github.com/FredVoisin/refrains
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241–259.
+
+---
+
+*Ce document et ses images sont sous licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), Frédéric Voisin, 2026.*
