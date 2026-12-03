@@ -13,6 +13,13 @@
 ;;;;   (train-labouche-som)                       ; quelques epoques d'apprentissage
 ;;;;   (labouche-som-winner (first *labouche-fft*))  ; teste un vecteur
 ;;;;   (trace-labouche-activations)               ; trajectoire sur toute la suite
+;;;;   (play-labouche-som)                        ; jouer dans Pd : examples/pd/som2osc.pd
+;;;;
+;;;; Une carte deja entrainee et sauvegardee avec SAVE se charge AVANT ce
+;;;; fichier, qui ne reconstruit alors pas labouche-som :
+;;;;   (load "examples/labouche_vecteurs.lisp")
+;;;;   (load "labouche_som_entraine.lisp")         ; (save labouche-som "labouche_som_entraine.lisp")
+;;;;   (load "examples/labouche_som.lisp")
 ;;;;
 (in-package :neuromuse)
 
@@ -163,6 +170,42 @@ par trame. Relire avec READ-ACTIVATION-TRACE."
 
 ;; trace activation SOM
 ; (trace-labouche-activations)
+
+;;; Jouer la carte dans Pd, en OSC : examples/pd/som2osc.pd
+(defun play-labouche-som (&key (net 'labouche-som) (vectors *labouche-fft*)
+                               (host "127.0.0.1") (port 9001) (period *labouche-dt*)
+                               (address "/neuromuse/frame") (thread t))
+  "Rejoue VECTORS (toute la suite *LABOUCHE-FFT* par defaut) a travers NET,
+SANS apprentissage : toutes les PERIOD secondes (une trame de 10 ms par
+defaut, le tempo de l'enregistrement), FIND-WINNER sur la trame suivante, et
+envoi en OSC a HOST:PORT des poids du neurone gagnant, ramenes a 0..1 --
+(ADDRESS v1 ... v127), ce que examples/pd/som2osc.pd resynthetise. On entend
+labouche telle que la carte la represente : chaque trame remplacee par le
+spectre prototype de sa case. Echeances absolues, comme PLAY-EVENTS-OSC
+(src/osc.lisp). THREAD (vrai par defaut) : lecture dans son propre thread ;
+(stop-osc) l'arrete. A la fin ou a l'arret, une trame de zeros fait taire Pd."
+  (let* ((som (if (symbolp net) (symbol-value net) net))
+         (vectors (coerce vectors 'simple-vector))
+         (step (round (* internal-time-units-per-second period)))
+         (job (lambda ()
+                (setf *osc-stop* nil)
+                (let ((start (+ (get-internal-real-time) step)))
+                  (unwind-protect
+                       (dotimes (k (length vectors))
+                         (when *osc-stop* (return))
+                         (setf (input som) (coerce (svref vectors k) 'vector))
+                         (let ((w (weights (car (find-winner som)))))
+                           (wait-until (+ start (* k step)))
+                           (send-osc (cons address (mapcar (lambda (x) (float (max 0 (min 1 x)) 1.0)) w))
+                                     host port)))
+                    (send-osc (cons address (make-list (length (input som)) :initial-element 0.0))
+                              host port))))))
+    (stop-osc)
+    (if thread
+        (setf *osc-player* (mk-process "osc-player-labouche-som" job))
+        (funcall job))))
+
+; (play-labouche-som)   ; puis (stop-osc)
 
 
 ;; EOF
