@@ -23,6 +23,11 @@ la bronche gauche (vS, dS), ouverture du larynx (LAR) et du bec (BEC). Cette « 
 par **analyse-synthèse** : pour chaque trame, on cherche les gestes qui, joués par le modèle à partir de son état réel 
 à cet instant, redonnent la hauteur et le niveau transcrits.
 
+Les muscles en jeu sont représentés dans la fig. 3 de Laje, Gardner & Mindlin (2002), d'après un original de Franz
+Goller, à consulter dans l'article : https://doi.org/10.1103/PhysRevE.65.051921. On y voit, en vue antéro-latérale,
+**vS** (*syringealis ventralis*), qui tend les labres et règle la hauteur, **dS** (*syringealis dorsalis*), qui les
+rapproche (adduction), **dTB** (*tracheobronchialis dorsalis*) et **tL** (*tracheolateralis*).
+
 Un *agent* apprend à prédire les gestes de la trame suivante à partir de ceux de la trame courante. On le juge en le
 faisant chanter seul : on lui donne la première trame d'un chant, puis chaque prédiction devient sa nouvelle entrée.
 Ses gestes sont alors **rendus par le modèle de syrinx**, le son obtenu est transcrit comme les enregistrements, et une
@@ -206,7 +211,7 @@ rétropropagation dans le temps (tronquée), ou l'attention du `transformer`.
 - Hinton, G. E. & Nowlan, S. J. (1987). How learning can guide evolution. *Complex Systems*, 1, 495–502.
 - Koza, J. R. (1992). *Genetic Programming: On the Programming of Computers by Means of Natural Selection*. MIT Press.
 - Laje, R., Gardner, T. J. & Mindlin, G. B. (2002). Neuromuscular control of vocalizations in birdsong: A model.
-  *Physical Review E*, 65, 051921.
+  *Physical Review E*, 65, 051921. https://doi.org/10.1103/PhysRevE.65.051921
 - Montana, D. J. (1995). Strongly typed genetic programming. *Evolutionary Computation*, 3(2), 199–230.
 - Schmidhuber, J. (2015). Deep learning in neural networks: An overview. *Neural Networks*, 61, 85–117.
 - Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł. & Polosukhin, I. (2017).
