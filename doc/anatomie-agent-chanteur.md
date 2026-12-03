@@ -23,17 +23,6 @@ la bronche gauche (vS, dS), ouverture du larynx (LAR) et du bec (BEC). Cette « 
 par **analyse-synthèse** : pour chaque trame, on cherche les gestes qui, joués par le modèle à partir de son état réel 
 à cet instant, redonnent la hauteur et le niveau transcrits.
 
-<p align="center">
-  <img src="../img/modelLaje2002.png" alt="Fig. 3 de Laje, Gardner et Mindlin (2002) : les muscles qui commandent le syrinx en vue antéro-latérale, tL (tracheolateralis), vS (syringealis ventralis), dS (syringealis dorsalis) et dTB (tracheobronchialis dorsalis), autour de la trachée et d'une bronche" width="45%">
-</p>
-<p align="center"><i>Les muscles du syrinx (vue antéro-latérale) : <b>vS</b>, le syringealis ventralis, qui tend les labres
-et règle la hauteur ; <b>dS</b>, le syringealis dorsalis, qui les rapproche (adduction) ; <b>dTB</b>, le
-tracheobronchialis dorsalis ; <b>tL</b>, le tracheolateralis. Figure reproduite de Laje, R., Gardner, T. J. &amp;
-Mindlin, G. B. (2002), « Neuromuscular control of vocalizations in birdsong: A model », <i>Physical Review E</i> 65,
-051921, fig. 3, d'après un original de Franz Goller (<a href="https://doi.org/10.1103/PhysRevE.65.051921">doi:10.1103/PhysRevE.65.051921</a>).
-© 2002 The American Physical Society ; autorisation de reproduction demandée à l'APS. Cette figure n'est pas couverte
-par la licence CC BY-NC-SA de ce document.</i></p>
-
 Un *agent* apprend à prédire les gestes de la trame suivante à partir de ceux de la trame courante. On le juge en le
 faisant chanter seul : on lui donne la première trame d'un chant, puis chaque prédiction devient sa nouvelle entrée.
 Ses gestes sont alors **rendus par le modèle de syrinx**, le son obtenu est transcrit comme les enregistrements, et une
@@ -106,8 +95,19 @@ synapses restent faibles en comparaison.
 Pour l'écoute en temps réel, l'agent chante dans un patch Pure Data (vanilla), `syrinx-laje2002.pd`, qui implémente le
 modèle de syrinx de Laje, Gardner & Mindlin (2002) : deux bronches, trachée, larynx et cavité buccale, bec. L'agent,
 rechargé dans Lisp, envoie à chaque trame ses gestes complétés en 9 commandes musculaires (P, vS, dS, vTB pour chaque
-bronche, LAR, BEC ; la bronche droite reste fermée), par OSC sur le port 9001 à l'adresse `/neuromuse/output`. Le
-patch les traduit en paramètres physiques (pression, raideur et force des labres, ouverture du larynx et du bec) et
+bronche, LAR, BEC ; la bronche droite reste fermée), par OSC sur le port 9001 à l'adresse `/neuromuse/output`.
+
+<p align="center">
+  <img src="../img/modelLaje2002.png" alt="Fig. 3 de Laje, Gardner et Mindlin (2002) : les muscles qui commandent le syrinx en vue antéro-latérale, tL (tracheolateralis), vS (syringealis ventralis), dS (syringealis dorsalis) et dTB (tracheobronchialis dorsalis), autour de la trachée et d'une bronche" width="45%">
+</p>
+<p align="center"><i>Muscles du syrinx (vue antéro-latérale) : <b>vS</b>, le syringealis ventralis, qui tend les labres
+et règle la hauteur ; <b>dS</b>, le syringealis dorsalis, qui les rapproche (adduction) ; <b>dTB</b>, le
+tracheobronchialis dorsalis ; <b>tL</b>, le tracheolateralis. <small>Figure reproduite de Laje, R., Gardner, T. J. &amp;
+Mindlin, G. B. (2002), « Neuromuscular control of vocalizations in birdsong: A model », <i>Physical Review E</i> 65,
+051921, fig. 3, d'après un original de Franz Goller © 2002 The American Physical Society ; autorisation de reproduction
+demandée à l'APS. Cette figure n'est pas couverte par la licence CC BY-NC-SA de ce document</small>.</i></p>
+
+Le patch les traduit en paramètres physiques (pression, raideur et force des labres, ouverture du larynx et du bec) et
 synthétise le son. C'est le même modèle que celui qui a servi, porté en Lisp, à juger l'agent pendant la GP.
 
 <p align="center">
