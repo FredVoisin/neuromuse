@@ -90,6 +90,28 @@ synapses restent faibles en comparaison.
   pression P. Celle-ci, dans la transcription, alterne brutalement d'une trame à l'autre pour suivre les chutes de niveau
   rapides du pinson, l'agent manque des notes.
 
+## Écouter l'agent : la resynthèse dans Pure Data
+
+Pour l'écoute en temps réel, l'agent chante dans un patch Pure Data (vanilla), `syrinx-laje2002.pd`, qui implémente le
+modèle de syrinx de Laje, Gardner & Mindlin (2002) : deux bronches, trachée, larynx et cavité buccale, bec. L'agent,
+rechargé dans Lisp, envoie à chaque trame ses gestes complétés en 9 commandes musculaires (P, vS, dS, vTB pour chaque
+bronche, LAR, BEC ; la bronche droite reste fermée), par OSC sur le port 9001 à l'adresse `/neuromuse/output`. Le
+patch les traduit en paramètres physiques (pression, raideur et force des labres, ouverture du larynx et du bec) et
+synthétise le son. C'est le même modèle que celui qui a servi, porté en Lisp, à juger l'agent pendant la GP.
+
+<p align="center">
+  <img src="../img/syrinx.png" alt="Capture d'écran du patch Pure Data syrinx-laje2002-affichage25.pd : commandes musculaires manuelles, générateur de gestes, paramètres du modèle, oscilloscope et sous-patchs" width="100%">
+</p>
+<p align="center"><i>Le patch <code>syrinx-laje2002-affichage25.pd</code> : à gauche les activités musculaires et leur
+graphe (<code>muscles-vue</code>), au centre le générateur de gestes de Laje (2002), à droite les paramètres du modèle
+calculés en direct ; en bas les sous-patchs, dont <code>[pd controle-OSC]</code>, qui pilote l'agent (chant, saut,
+boucle, vitesse, trame injectée) et son « mode agent ».</i></p>
+
+Le sous-patch `[pd controle-OSC]` règle l'agent en direct : choix du chant, saut à une trame, reprise en boucle, période
+des trames, injection d'une trame. Son « mode agent » met le syrinx à l'écoute de neuromuse (source 1) et arrête le
+calcul de ce que l'agent n'utilise pas (bronche droite, analyses auditives), ce qui réduit la synthèse d'environ 40 %. La variante `-affichage25` ne rafraîchit ses affichages que 25 fois par seconde : c'est l'interface graphique
+de Pd, et non la synthèse, qui prenait l'essentiel du processeur. Le patch n'est pas publié pour l'instant.
+
 ## To deep or not to deep ?
 
 La question s'est posée de savoir si cette architecture obtenue relève du "deep-learning". La réponse est oui, mais
