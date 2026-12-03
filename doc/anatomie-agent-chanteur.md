@@ -103,8 +103,8 @@ La question s'est posée de savoir si cette architecture obtenue relève du "dee
 - **La récurrence** (le `rmlp`, à la Elman) et un **codage distribué du temps** (avec les bosses d'horloge).
 - **Des poids transmis et affinés de génération en génération** constituent une forme d'apprentissage par transfert.
 
-**Ce qui l'en éloigne, et c'est décisif :**
-- **Il n'y a pas d'apprentissage de bout en bout.** Dans une `chaine`, chaque réseau est appris séparément, par
+**Ce qui l'en distingue :**
+- **Pas d'apprentissage de bout en bout.** Dans une `chaine`, chaque réseau est appris séparément, par
   rétropropagation, pour sa propre cible : les vrais gestes suivants. Le second apprend à corriger les prédictions déjà
   figées du premier. Aucune erreur ne traverse la chaîne : le premier réseau ne reçoit jamais le signal d'erreur de la
   sortie finale. C'est une **cascade de corrections**, proche du *stacked generalization* (Wolpert 1992) ou du
