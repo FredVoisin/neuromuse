@@ -23,10 +23,16 @@ la bronche gauche (vS, dS), ouverture du larynx (LAR) et du bec (BEC). Cette « 
 par **analyse-synthèse** : pour chaque trame, on cherche les gestes qui, joués par le modèle à partir de son état réel 
 à cet instant, redonnent la hauteur et le niveau transcrits.
 
-Les muscles en jeu sont représentés dans la fig. 3 de Laje, Gardner & Mindlin (2002), d'après un original de Franz
-Goller, à consulter dans l'article : https://doi.org/10.1103/PhysRevE.65.051921. On y voit, en vue antéro-latérale,
-**vS** (*syringealis ventralis*), qui tend les labres et règle la hauteur, **dS** (*syringealis dorsalis*), qui les
-rapproche (adduction), **dTB** (*tracheobronchialis dorsalis*) et **tL** (*tracheolateralis*).
+<p align="center">
+  <img src="../img/modelLaje2002.png" alt="Fig. 3 de Laje, Gardner et Mindlin (2002) : les muscles qui commandent le syrinx en vue antéro-latérale, tL (tracheolateralis), vS (syringealis ventralis), dS (syringealis dorsalis) et dTB (tracheobronchialis dorsalis), autour de la trachée et d'une bronche" width="45%">
+</p>
+<p align="center"><i>Les muscles du syrinx (vue antéro-latérale) : <b>vS</b>, le syringealis ventralis, qui tend les labres
+et règle la hauteur ; <b>dS</b>, le syringealis dorsalis, qui les rapproche (adduction) ; <b>dTB</b>, le
+tracheobronchialis dorsalis ; <b>tL</b>, le tracheolateralis. Figure reproduite de Laje, R., Gardner, T. J. &amp;
+Mindlin, G. B. (2002), « Neuromuscular control of vocalizations in birdsong: A model », <i>Physical Review E</i> 65,
+051921, fig. 3, d'après un original de Franz Goller (<a href="https://doi.org/10.1103/PhysRevE.65.051921">doi:10.1103/PhysRevE.65.051921</a>).
+© 2002 The American Physical Society ; autorisation de reproduction demandée à l'APS. Cette figure n'est pas couverte
+par la licence CC BY-NC-SA de ce document.</i></p>
 
 Un *agent* apprend à prédire les gestes de la trame suivante à partir de ceux de la trame courante. On le juge en le
 faisant chanter seul : on lui donne la première trame d'un chant, puis chaque prédiction devient sa nouvelle entrée.
