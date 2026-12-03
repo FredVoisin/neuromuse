@@ -1,0 +1,55 @@
+{
+  "title": "neuromuse: artificial neural networks for music and artistic production (Common Lisp, since 1999)",
+  "upload_type": "software",
+  "description": "<p><b>neuromuse</b> is a Common Lisp library of artificial neural networks (multilayer perceptron, recurrent Elman MLP, self-organizing maps, recurrent oscillatory SOM, Hopfield and auto-associative memories, transformer) built since 1999 by Frédéric Voisin for real-time, network-controlled computer music and generative art. Networks are trained and played live at the REPL and talk to Pure Data, Max or SuperCollider over UDP and Open Sound Control.</p><p>Begun at IRCAM in 1999, it was used on stage from 2001 (<i>L'Écarlate</i>, IRCAM), ported to OpenMusic as neurOMuse (CIRM, 2003) and presented at JIM/SMC in 2004; its web site has been online at neuromuse.net since 2002 and neuromuse.org since 2003.</p><p>Code: GPL-3.0-or-later. Documentation and images (<code>doc/</code>, <code>img/</code>): CC BY-NC-SA 4.0, unless otherwise stated.</p>",
+  "creators": [
+    {
+      "name": "Voisin, Frédéric",
+      "orcid": "0000-0002-7879-5304"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "neural networks",
+    "Common Lisp",
+    "computer music",
+    "self-organizing maps",
+    "multilayer perceptron",
+    "recurrent neural networks",
+    "real-time",
+    "Open Sound Control",
+    "Pure Data",
+    "generative art",
+    "algorithmic composition"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/FredVoisin/neuromuse",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "10.1080/07494460903322489",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "https://hal.science/hal-01611947v1",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-section"
+    },
+    {
+      "identifier": "https://web.archive.org/web/20021106103108/http://www.neuromuse.net/",
+      "relation": "isDocumentedBy",
+      "resource_type": "other"
+    },
+    {
+      "identifier": "https://web.archive.org/web/20040115015231/http://www.neuromuse.org/",
+      "relation": "isDocumentedBy",
+      "resource_type": "other"
+    }
+  ],
+  "notes": "Development history: https://github.com/FredVoisin/neuromuse/blob/master/doc/HISTORY.md"
+}
