@@ -56,6 +56,9 @@ Because it's the second mother language of the author, learned at Ircam undergro
 - **Is `rmlp` Elman or Jordan?**   
 Elman. Its recurrent feedback comes from a hidden layer's activation, not the output layer's. See [doc/rmlp-elman-vs-jordan.md](doc/rmlp-elman-vs-jordan.md) for a structural and behavioral test. This question because the loops levels could be confusing while digging ;)
 
+- **To deep or not to deep?**  
+Is a singing agent, evolved by genetic programming from neuromuse's networks, deep learning? Structurally deep (several networks in series), but trained stage by stage rather than end to end: rather an evolved cascade of shallow networks. See [doc/anatomie-agent-chanteur.md](doc/anatomie-agent-chanteur.md) (in French), *Anatomie d'un agent chanteur : to deep or not to deep ?*
+
 
 ## Quick Start
 
