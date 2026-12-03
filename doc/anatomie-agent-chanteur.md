@@ -6,11 +6,13 @@ d'agents 'oiseaux' de neuromuse, **avec les éléments de code existant dès l'o
 <p align="center">
   <img src="../img/anatomie-agent-chanteur.svg" alt="Graphe de l'agent pinson-muscles-lamarck-2-evolue : quatre réseaux en série (mlp 13, mlp 19, rmlp 15, mlp 14), chacun dans un cadre, couches en colonnes, synapses colorées du bleu au rouge selon leur poids" width="100%">
 </p>
-<p align="center"><i>L'agent <code>pinson-muscles-lamarck-2-evolue</code>, obtenu en 2,6 heures de calcul (15 générations
-de 20 individus, 4 fils de calcul, sur un MacBook Pro Intel i9 de 2019 qui faisait tourner 4 essais en parallèle),
-dessiné par <code>write-agent-dot</code> : un cadre par
-réseau, de gauche à droite dans l'ordre du flux ; les synapses vont du bleu (poids négatifs) au rouge (poids positifs)
-en passant par le vert pâle (≈ 0), avec une échelle propre à chaque réseau. En ouvrant l'image seule dans un navigateur, le poids exact de chaque synapse s'affiche au survol.</i></p>
+
+<p align="left">**Note :** <i>L'agent <code>pinson-muscles-lamarck-2-evolue</code> a été obtenu en 2,6 heures de calcul 
+(15 générations de 20 individus, 4 fils de calcul, sur un MacBook Pro Intel i9 de 2019 avec 4 essais en parallèle).
+En 2001, sur un Macbook Pismo G3, 3 à 5 semaines de calcul continu auraient été nécessaires pour faire cette expérience.
+Graphe dessiné par <code>write-agent-dot</code> : un cadre par réseau, de gauche à droite dans l'ordre du flux ;
+les synapses vont du bleu (poids négatifs) au rouge (poids positifs) en passant par le vert pâle (≈ 0), avec une échelle 
+propre à chaque réseau. En ouvrant l'image seule dans un navigateur, le poids exact de chaque synapse s'affiche au survol.</i></p>
 
 ## L'expérience
 
