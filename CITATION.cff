@@ -10,6 +10,14 @@ authors:
   - family-names: "Voisin"
     given-names: "Frédéric"
     orcid: "https://orcid.org/0000-0002-7879-5304"
+doi: "10.5281/zenodo.24768801"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24768801"
+    description: "Concept DOI: all versions, resolves to the latest."
+  - type: doi
+    value: "10.5281/zenodo.24768802"
+    description: "Version v2026.12."
 repository-code: "https://github.com/FredVoisin/neuromuse"
 license: GPL-3.0-or-later
 keywords:

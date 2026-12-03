@@ -125,6 +125,8 @@ If you use neuromuse in research, cite it as:
   author = {Voisin, Frédéric},
   title = {neuromuse: Artificial Neural Networks for Music and Artistic Production},
   year = {2026},
+  publisher = {Zenodo},
+  doi = {10.5281/zenodo.24768801},
   url = {https://github.com/FredVoisin/neuromuse},
   note = {Common Lisp library; ASDF system}
 }
@@ -132,7 +134,9 @@ If you use neuromuse in research, cite it as:
 
 Or in plain text:
 
-> Voisin, F. (2026). *neuromuse: Artificial neural networks for music and artistic production.* Retrieved from https://github.com/FredVoisin/neuromuse
+> Voisin, F. (2026). *neuromuse: Artificial neural networks for music and artistic production* [Software]. Zenodo. https://doi.org/10.5281/zenodo.24768801
+
+This DOI always points to the latest version; to cite a specific version, use its own DOI, e.g. [10.5281/zenodo.24768802](https://doi.org/10.5281/zenodo.24768802) for v2026.12.
 
 ---
 
