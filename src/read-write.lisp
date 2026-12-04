@@ -613,6 +613,55 @@ liste de formes Lisp, dans l'ordre d'ecriture (la plus ancienne en tete)."
           collect form)))
 
 
+;;; ------------------------------------------------------------------
+;;; ETAT-SYMBOLIQUE : la dynamique de l'information
+;;; (maths.lisp, Abdallah & Plumbley 2009) d'un reseau qui joue
+;;;
+;;; Pour mesurer la surprise, l'incertitude et l'information predictive d'un
+;;; reseau au fil du temps, on le resume a chaque pas par un SYMBOLE, son etat
+;;; discret : ETAT-SYMBOLIQUE, une methode par classe, comme ACTIVATION-STATE
+;;; (une pure lecture de l'etat deja calcule : appeler RUN-MLP, FIND-WINNER,
+;;; RAPPELER... d'abord). Un OBSERVATEUR (observateur.lisp) dont la SOURCE est
+;;; ce reseau lit ce symbole a chaque LEARN : utilisable dans n'importe quelle
+;;; boucle, et en temps reel (envoyer la surprise par OSC, par exemple).
+
+(defgeneric etat-symbolique (ann)
+  (:documentation "L'etat discret courant de ANN, comparable par EQUAL : un
+entier ou une liste. Par defaut, l'indice de la sortie la plus forte (OUTPUT,
+plusieurs sorties : mlp, rmlp, transformer...), ou 0/1 pour une seule
+sortie."))
+
+(defun indice-max (l)
+  (let ((l (coerce l 'list)))
+    (position (reduce #'max l) l)))
+
+(defmethod etat-symbolique ((ann ann))
+  (let ((o (coerce (or (output ann) '()) 'list)))
+    (cond ((null o) nil)
+          ((rest o) (indice-max o))
+          (t (if (> (first o) .5) 1 0)))))
+
+(defmethod etat-symbolique ((ann perceptron))
+  ;; plusieurs sorties independantes 0/1 : leur motif entier est l'etat
+  (coerce (output ann) 'list))
+
+(defmethod etat-symbolique ((ann som))
+  ;; le neurone gagnant, lu dans (DISTANCE neuron) que FIND-WINNER vient
+  ;; d'ecrire (comme GUI-SNAPSHOT), sans recalculer
+  (indice-max (mapcar (lambda (n) (- (distance n))) (net ann))))
+
+(defmethod etat-symbolique ((ann rosom))
+  (error "ETAT-SYMBOLIQUE ne gere pas encore ROSOM."))
+
+(defmethod etat-symbolique ((ann memoire-associative))
+  ;; le motif rappele (AUTO-ASSOC, HOPFIELD...), arrondi : un etat par motif
+  (map 'list #'round (output ann)))
+
+(defmethod etat-symbolique ((ann hopfield-moderne))
+  ;; le motif appris vers lequel le rappel s'est tourne (attention maximale)
+  (indice-max (poids-motifs ann (output ann))))
+
+
 (defun trace-output (ann &optional (path "output-trace.lisp"))
   "Ajoute a la suite de PATH l'output courant de ANN (une instance,
 ou le symbole qui la nomme) - S'insère dans n'importe

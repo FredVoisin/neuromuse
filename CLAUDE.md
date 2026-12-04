@@ -342,6 +342,21 @@ reaches it; it exports its own entry points from its `defpackage`.)
   ...)` yourself (see `examples/mlp-test.lisp` or the `tests/neuromuse.lisp` MLP subtest).
 - SOM topology/neighborhood helpers: `2d`/`d2`, `3d`/`d3` (index <-> spatial coordinate conversion),
   `voisins` (neighborhood lookup), `gaussian-hat` (Mexican-hat-style learning rate falloff).
+- Information dynamics (Abdallah & Plumbley 2009, Dec. 2026; doc/dynamique-information.md): `normaliser-comptes`,
+  `entropie` (nats), `probabilites-transition` (on `transition-matrix` counts), `distribution-stationnaire`,
+  `taux-entropie`, `taux-information-predictive` (PIR = H(P^2) - H(P), via `multiply-two-matrices`), `coder-sequence`
+  (any elements -> 0..N-1, via `inventaire-h`), `information-sequence`, the incremental struct `observer`
+  (`make-observer`, `ecouter` -> surprise, uncertainty, predictive information, with `alpha` smoothing and `oubli`
+  forgetting), `dynamique-information`, `surprise-prediction`. Pure: the per-class side is in `read-write.lisp`,
+  `etat-symbolique` (som: winner read from neuron distances; default: argmax of `output`; perceptron: its output
+  pattern; memoire-associative: recalled pattern; hopfield-moderne: index of the most attended pattern; rosom:
+  error), next to `activation-state`. The agent is the class `observateur` (`src/observateur.lisp`, subclass of `ann`,
+  loaded after `read-write`): it wraps an `observer`; `learn` listens to one event -- `(etat-symbolique source)` if
+  `source` is a network, else `(input self)` through `symboliser` (default `symbole-par-defaut`) -- and puts (surprise
+  uncertainty predictive-info) in `output` and `history`; `clear`; `(setf alpha)`/`(setf oubli)` also update the
+  model (so OSC control works); `make-observateur`. UDP/OSC input and output servers in udp.lisp/osc.lisp (one
+  event per message; measures sent at `/neuromuse/information`), tested end to end on localhost. Beware: `alpha` is
+  added to each of the `taille` cells of a prediction (mass alpha x taille for the unexpected).
 - `inventaire` / `inventaire-h` — generic tally: distinct elements of a list and their occurrence counts,
   in first-seen order (`inventaire-h` is the same thing via a hash table, O(n) instead of `inventaire`'s
   O(n^2) `assoc` scan on large lists). Not neural-net-specific; moved here from `examples/pinson_som.lisp`,

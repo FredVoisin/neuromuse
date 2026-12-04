@@ -100,13 +100,15 @@ form).
 #+sbcl (defmethod osc-input-server ((ann transformer) (port number) (lenght number)) ...)
 ```
 
-`som`, `mlp` and `transformer` have a method — the same scope as `udp.lisp`'s `input-server`. The numeric
+`som`, `mlp`, `transformer` and `observateur` have a method — the same scope as `udp.lisp`'s `input-server`. The numeric
 arguments of each received message become the network's input; for a `som` this also computes and stores
 the winner and its activation (`(setf (winner ann) (find-winner ann))`, then `activation`); for an `mlp`
 it triggers `run-mlp`. For a `transformer` (Dec. 2026), each message is **one frame**: `push-input`
 appends it to a sliding window of the last `(window ann)` frames, then runs the network, so `(output
 ann)` is the prediction of the next frame — the way to play a trained transformer live, frame by frame,
-from Pd or Max. Other architectures (`perceptron`, `rosom`, the associative memories `auto-assoc`,
+from Pd or Max. For an `observateur` (Dec. 2026, `src/observateur.lisp`), each message is one **event** (a note, a
+frame…), listened to at once by `learn`; its measures — surprise, uncertainty, predictive information — are then in
+`(output ann)` (see [dynamique-information.md](dynamique-information.md)). Other architectures (`perceptron`, `rosom`, the associative memories `auto-assoc`,
 `hopfield` and its variants) don't have a method yet — add one the same way if needed, following
 `udp.lisp`'s `input-server` for the pattern.
 
@@ -132,7 +134,8 @@ and the lower-level primitive (`send-osc`, §1) for anything that needs its own 
 
 Mirrors `udp.lisp`'s `output-server`: while `(superdaemon ann)` is true, sends `(output ann)` as the
 arguments of an OSC message at `address` (default `"/neuromuse/output"`), paced by `(latence ann)`.
-Same scope as `osc-input-server` — `som`, `mlp` and `transformer`; the `transformer` method sends
+Same scope as `osc-input-server` — `som`, `mlp`, `transformer` and `observateur` (which sends its measures at
+`"/neuromuse/information"` by default); the `transformer` method sends
 nothing until a first frame has arrived (its output is empty before that). Its control (temperature,
 learning rate, `generate`…) needs no method of its own: `osc-control-server` (§2) works on any network.
 

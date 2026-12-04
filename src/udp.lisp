@@ -141,6 +141,22 @@
 		     (eval `(setf (,cmd ann) ,val)))))
 	   (sb-bsd-sockets:socket-close s)))
 
+;; OBSERVATEUR (observateur.lisp) : chaque paquet est UN evenement (ses
+;; nombres, en texte), ecoute par LEARN ; ses mesures vont dans (output ann).
+#+sbcl (defmethod input-server ((ann observateur) (port number) (lenght number))
+	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+	   (unwind-protect
+		(progn
+		  (sb-bsd-sockets:socket-bind s #(0 0 0 0) port)
+		  (loop while (superdaemon ann) do
+			(multiple-value-bind (buf len address port) (sb-bsd-sockets:socket-receive s nil lenght)
+			  (when (verbose ann)
+			    (format t "Received ~A bytes from ~A:~A - ~A ~%"
+				    len address port (subseq buf 0 (min 10 len))))
+			  (setf (input ann) (st2list buf))
+			  (learn ann))))
+	     (sb-bsd-sockets:socket-close s))))
+
 ;; TRANSFORMER : paquet (slot valeur), p. ex. "learn-fact 0.01" ou "temp 0.2".
 ;; Le SETF passe par FDEFINITION, sur l'argument ANN lui-meme : pas d'EVAL d'un
 ;; (setf (slot ann) val), qui viserait une variable globale ANN (le defaut des
@@ -190,6 +206,13 @@
 	(let ((out (list2string (output ann))))
 	  (send-udp out ip port)
 	  (sleep (latence ann)))))
+
+;; OBSERVATEUR : (surprise incertitude info-predictive) du dernier evenement.
+#+sbcl (defmethod output-server ((ann observateur) (ip string) (port number))
+  (loop while (superdaemon ann) do
+	(when (output ann)
+	  (send-udp (list2string (output ann)) ip port))
+	(sleep (latence ann))))
 
 ;; TRANSFORMER : (output ann), la sortie de la derniere position de la fenetre
 ;; (la prediction de la trame suivante), rien tant qu'aucune trame n'est arrivee.

@@ -217,6 +217,24 @@ numeriques de chaque message recu deviennent l'entree du reseau"))
 			  (sleep (latence ann)))))
 	     (sb-bsd-sockets:socket-close s))))
 
+;; OBSERVATEUR (observateur.lisp) : chaque message est UN evenement (ses
+;; arguments numeriques : une note, une trame...), ecoute par LEARN aussitot.
+#+sbcl (defmethod osc-input-server ((ann observateur) (port number) (lenght number))
+	 (warn-unless-superdaemon ann)
+	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+	   (unwind-protect
+		(progn
+		  (sb-bsd-sockets:socket-bind s #(0 0 0 0) port)
+		  (loop while (superdaemon ann) do
+			(multiple-value-bind (buf len address port) (sb-bsd-sockets:socket-receive s nil lenght
+											       :element-type '(unsigned-byte 8))
+			  (let ((message (osc-decode buf len)))
+			    (when (verbose ann)
+			      (format t "Received ~A from ~A:~A~%" message address port))
+			    (setf (input ann) (osc-numbers message))
+			    (learn ann)))))
+	     (sb-bsd-sockets:socket-close s))))
+
 ;; control : le nom (slot ou action) est le dernier segment du chemin de
 ;; l'adresse (convention OSC habituelle -- la plupart des controleurs/patches
 ;; construisent l'adresse ainsi), par exemple
@@ -300,6 +318,18 @@ ip port, as the arguments of an OSC message at ADDRESS"))
 	 (loop while (superdaemon ann) do
 	      (send-osc (cons address (mapcar (lambda (x) (float x 1.0)) (coerce (output ann) 'list)))
 			ip port)
+	      (sleep (latence ann))))
+
+;; OBSERVATEUR : (surprise incertitude info-predictive) du dernier evenement, a
+;; l'adresse /neuromuse/information par defaut ; rien avant le deuxieme evenement.
+;; Reglages par OSC-CONTROL-SERVER : /neuromuse/control/oubli 0.95, .../alpha 0.1,
+;; .../clear (tout oublier).
+#+sbcl (defmethod osc-output-server ((ann observateur) (ip string) (port number)
+				     &optional (address "/neuromuse/information"))
+	 (warn-unless-superdaemon ann)
+	 (loop while (superdaemon ann) do
+	      (when (output ann)
+		(send-osc (cons address (mapcar (lambda (x) (float x 1.0)) (output ann))) ip port))
 	      (sleep (latence ann))))
 
 ;; TRANSFORMER : la prediction de la trame suivante ; rien avant la premiere trame.

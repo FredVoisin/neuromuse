@@ -179,6 +179,8 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
   - `hopfield-boltzmann` — stochastic recall at a temperature: variations around the learned patterns, simulated annealing (Hinton & Sejnowski 1985)
   - `hopfield-continu` — graded outputs between 0 and 1, patterns learned as fixed points by the delta rule (Hopfield 1984)
 
+**Analysis** — The *information dynamics* of any network as it plays (Abdallah & Plumbley 2009): surprise, uncertainty and predictive information of its successive states (SOM winners, decisions, recalled memories), in real time or over a whole sequence; an `observateur` agent listens to notes, frames or another network over OSC and sends its surprise back ([doc](doc/dynamique-information.md), in French).
+
 All of them share the same conventions: `learn` makes one step and returns the network, networks can be traced (`trace-activation`), drawn as graphs (`write-dot`, Graphviz) and, for MLP, SOM and the associative memories, watched live in the Ltk window. MLP, SOM and transformer networks can be driven in real time over UDP or Open Sound Control (the transformer frame by frame, in a sliding window).
 
 
