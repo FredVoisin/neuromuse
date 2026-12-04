@@ -199,6 +199,24 @@ numeriques de chaque message recu deviennent l'entree du reseau"))
 			  (sleep (latence ann)))))
 	     (sb-bsd-sockets:socket-close s))))
 
+;; TRANSFORMER : chaque message est UNE trame (ses arguments numeriques) ;
+;; PUSH-INPUT l'ajoute a la fenetre glissante (WINDOW trames) et propage.
+#+sbcl (defmethod osc-input-server ((ann transformer) (port number) (lenght number))
+	 (warn-unless-superdaemon ann)
+	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+	   (unwind-protect
+		(progn
+		  (sb-bsd-sockets:socket-bind s #(0 0 0 0) port)
+		  (loop while (superdaemon ann) do
+			(multiple-value-bind (buf len address port) (sb-bsd-sockets:socket-receive s nil lenght
+											       :element-type '(unsigned-byte 8))
+			  (let ((message (osc-decode buf len)))
+			    (when (verbose ann)
+			      (format t "Received ~A from ~A:~A~%" message address port))
+			    (push-input ann (osc-numbers message)))
+			  (sleep (latence ann)))))
+	     (sb-bsd-sockets:socket-close s))))
+
 ;; control : le nom (slot ou action) est le dernier segment du chemin de
 ;; l'adresse (convention OSC habituelle -- la plupart des controleurs/patches
 ;; construisent l'adresse ainsi), par exemple
@@ -282,6 +300,18 @@ ip port, as the arguments of an OSC message at ADDRESS"))
 	 (loop while (superdaemon ann) do
 	      (send-osc (cons address (mapcar (lambda (x) (float x 1.0)) (coerce (output ann) 'list)))
 			ip port)
+	      (sleep (latence ann))))
+
+;; TRANSFORMER : la prediction de la trame suivante ; rien avant la premiere trame.
+;; Le controle (OSC-CONTROL-SERVER, sur ANN) sert tel quel : p. ex.
+;; ("/neuromuse/control/temp" 0.2), ou ("/neuromuse/control/generate" 32).
+#+sbcl (defmethod osc-output-server ((ann transformer) (ip string) (port number)
+				     &optional (address "/neuromuse/output"))
+	 (warn-unless-superdaemon ann)
+	 (loop while (superdaemon ann) do
+	      (when (output ann)
+		(send-osc (cons address (mapcar (lambda (x) (float x 1.0)) (coerce (output ann) 'list)))
+			  ip port))
 	      (sleep (latence ann))))
 
 ;;; ------------------------------------------------------------------

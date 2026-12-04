@@ -45,7 +45,9 @@
 ;;;;     de self, appelée pour effet par l'appelant -- jamais par LEARN --
 ;;;;     qui peut ajuster LEARN-FACT et/ou RADIUS).
 ;;;;   udp.lisp : input-server, control-server, output-server ont une méthode
-;;;;     pour le transformer (une trame par paquet, fenêtre glissante).
+;;;;     pour le transformer (une trame par paquet, fenêtre glissante, cf.
+;;;;     PUSH-INPUT) ; osc.lisp de même, osc-input-server et osc-output-server
+;;;;     (le contrôle passe par osc-control-server, générique sur ANN).
 ;;;;
 ;;;; Convention de signe, celle de mlp.lisp : un « signal d'erreur » est
 ;;;; l'opposé du gradient de l'erreur quadratique 1/2 |but - sortie|^2, et

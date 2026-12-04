@@ -80,6 +80,24 @@
 		   (sleep (latence ann))))
 	   (sb-bsd-sockets:socket-close s)))
 
+;; TRANSFORMER (transformer.lisp) : chaque paquet recu est UNE trame (IN-SIZE
+;; nombres en texte, comme pour MLP) ; PUSH-INPUT l'ajoute a la fenetre
+;; glissante des WINDOW dernieres trames et propage -- (output ann) est alors
+;; la prediction pour la trame suivante.
+#+sbcl (defmethod input-server ((ann transformer) (port number) (lenght number))
+	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+	   (unwind-protect
+		(progn
+		  (sb-bsd-sockets:socket-bind s #(0 0 0 0) port)
+		  (loop while (superdaemon ann) do
+			(multiple-value-bind (buf len address port) (sb-bsd-sockets:socket-receive s nil lenght)
+			  (when (verbose ann)
+			    (format t "Received ~A bytes from ~A:~A - ~A ~%"
+				    len address port (subseq buf 0 (min 10 len))))
+			  (push-input ann (st2list buf))
+			  (sleep (latence ann)))))
+	     (sb-bsd-sockets:socket-close s))))
+
 #+mcl (defun som-input-server (som port length)
 	(let ((s (make-socket :format :text
 			      :type :datagram
@@ -123,6 +141,29 @@
 		     (eval `(setf (,cmd ann) ,val)))))
 	   (sb-bsd-sockets:socket-close s)))
 
+;; TRANSFORMER : paquet (slot valeur), p. ex. "learn-fact 0.01" ou "temp 0.2".
+;; Le SETF passe par FDEFINITION, sur l'argument ANN lui-meme : pas d'EVAL d'un
+;; (setf (slot ann) val), qui viserait une variable globale ANN (le defaut des
+;; methodes SOM et MLP ci-dessus, garde tel quel pour elles).
+#+sbcl (defmethod control-server ((ann transformer) (port number) (lenght number))
+	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+	   (unwind-protect
+		(progn
+		  (sb-bsd-sockets:socket-bind s #(0 0 0 0) port)
+		  (loop while (superdaemon ann) do
+			(multiple-value-bind (buf len address port) (sb-bsd-sockets:socket-receive s nil lenght)
+			  (when (verbose ann)
+			    (format t "Received ~A bytes from ~A:~A - ~A ~%"
+				    len address port (subseq buf 0 (min 10 len))))
+			  (destructuring-bind (&optional cmd val &rest rien) (st2list buf)
+			    (declare (ignore rien))
+			    ;; le nom relu dans :NEUROMUSE, quel que soit *PACKAGE* dans ce thread
+			    (let ((sym (and cmd (symbolp cmd) (find-symbol (symbol-name cmd) :neuromuse))))
+			      (if (and sym (fboundp (list 'setf sym)))
+				  (funcall (fdefinition (list 'setf sym)) val ann)
+				  (warn "control-server ~S : pas d'accesseur ~S" ann cmd)))))))
+	     (sb-bsd-sockets:socket-close s))))
+
 #+mcl (defun som-control-server (som port length)
 	(let ((s (make-socket :format :text
 			      :type :datagram
@@ -149,6 +190,14 @@
 	(let ((out (list2string (output ann))))
 	  (send-udp out ip port)
 	  (sleep (latence ann)))))
+
+;; TRANSFORMER : (output ann), la sortie de la derniere position de la fenetre
+;; (la prediction de la trame suivante), rien tant qu'aucune trame n'est arrivee.
+#+sbcl (defmethod output-server ((ann transformer) (ip string) (port number))
+  (loop while (superdaemon ann) do
+	(when (output ann)
+	  (send-udp (list2string (coerce (output ann) 'list)) ip port))
+	(sleep (latence ann))))
 
 ;; udp.lisp is the last file loaded by the neuromuse.asd system: export every
 ;; symbol interned in :neuromuse so far, so the library keeps the same

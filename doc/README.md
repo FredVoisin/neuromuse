@@ -34,7 +34,7 @@ those of the git history: *online since* is the first commit of the document, *l
 |---|---|---|---|---|
 | [formats.md](formats.md) | Saving, tracing and visualizing a network (files, Graphviz) | EN | 2026-10-11 | 2026-10-11 |
 | [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
-| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: freeing ports held by a Lisp image | FR | not yet published | — |
+| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
 
 ## Notes
 

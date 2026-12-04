@@ -11,7 +11,7 @@
 
 Neuromuse is a Common Lisp library for designing and training artificial neural networks tailored to creative and research contexts. Originally developed by Fred Voisin at IRCAM to explore how symbolic neural systems could serve contemporary music composition, the project combines rigorous machine learning fundamentals with an artist's sensibility for real-time applications.
 
-Rather than optimizing for raw computational speed, neuromuse prioritizes **clarity, adaptability, and artistic control**. Its architectures (Multi-Layer Perceptron, Self-Organizing Maps, recurrent variants) are kept intentionally simple so that both artists and researchers can understand the internal mechanisms, train networks live in a REPL, and integrate them into their work—whether that's generative composition, gesture-to-sound mapping, or live performance.
+Rather than optimizing for raw computational speed, neuromuse prioritizes **clarity, adaptability, and artistic control**. Its architectures (multilayer perceptrons, recurrent networks, self-organizing maps, associative memories, a small transformer) are kept intentionally simple so that both artists and researchers can understand the internal mechanisms, train networks live in a REPL, and integrate them into their work—whether that's generative composition, gesture-to-sound mapping, or live performance.
 
 ### Why neuromuse?
 
@@ -135,6 +135,8 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 
 ## What's New
 
+**December 2026** — A family of **associative memories** with a common parent class: the historical `auto-assoc` and `hopfield` (2001) and five new Hopfield variants (perceptron-rule with small-world sparse connectivity, sequence memory, modern dense memory whose recall is an attention layer, stochastic Boltzmann, continuous), all with tests ([doc](doc/memoires-associatives.md), in French). `rmlp` can reinject several hidden layers. Citable release on Zenodo (DOI above).
+
 **October 2026** — Major updates : architectures and methods (learn, etc) generalized and unified. New architectures. Matrix computation optimized. Neural nets explicitely as graphs, with export to .dot ([graphviz](https://graphviz.org/)) format. OpenSoundControl layer.
 
 **Sept 2026** — Perceptron added with demos, MLP demos, Ltk-based GUI looking like legacy versions.
@@ -154,14 +156,30 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 - **[HISTORY](doc/HISTORY.md)** — 25 years of development, key collaborations, artistic applications
 - **[GALLERY](doc/GALLERY.md)** — Visual history: early experiments, performances, research projects
 - **[PUBLICATIONS](doc/PUBLICATIONS.md)** — Academic papers and references
+- **[All documents](doc/README.md)** — A guide to every document in `doc/`, with dates
 
 ## Available Architectures
 
-- **MLP** — Multi-layer perceptron with backpropagation; classic supervised learning
-- **SOM** — Kohonen self-organizing maps for unsupervised clustering and pattern recognition
-- **ROSOM** — Recurrent oscillatory SOM (Elman-style feedback); captures temporal patterns
+**Supervised and recurrent networks**
 - **Perceptron** — Single-layer classifier (minimal but complete)
-- ...
+- **MLP** — Multi-layer perceptron with backpropagation; classic supervised learning ([examples](doc/MLP-exemples.md))
+- **RMLP** — Recurrent MLP, Elman-style: a hidden layer's activation is fed back as input at the next step; one or several hidden layers can be reinjected ([Elman, not Jordan](doc/rmlp-elman-vs-jordan.md))
+- **Transformer** — A small decoder: causal multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding; trained by backpropagation in plain lists, sized for short sequences and live use
+
+**Self-organizing maps**
+- **SOM** — Kohonen self-organizing maps, square or hexagonal grids, bounded or toroidal, several input-space and grid distances ([examples](doc/SOM-exemples.md), [distances](doc/som-distances.md))
+- **ROSOM** — Recurrent oscillatory SOM: a content map and a context map whose winners synchronize over time; captures temporal patterns
+
+**Associative memories** (common parent class `memoire-associative`; [doc](doc/memoires-associatives.md), in French)
+- **auto-assoc** — One-pass auto-associator trained by the delta rule, with a pluggable learning rule; its reconstruction distance is a novelty detector, used live on stage in 2001 ([story](doc/auto-assoc-exemples.md))
+- **Hopfield** — Binary associative memory, Hebbian learning, threshold recall (2001), and five variants (Dec. 2026):
+  - `hopfield-creux` — perceptron learning rule and sparse "small-world" connectivity on a grid: far beyond Hebb's 0.138 N capacity (Calcraft, Adams & Davey 2009)
+  - `hopfield-sequence` — asymmetric Hebbian rule: each pattern recalls the next, so a sequence is replayed (Sompolinsky & Kanter 1986)
+  - `hopfield-moderne` — dense associative memory: recall is an attention layer over the stored patterns, exponential capacity (Krotov & Hopfield 2016; Ramsauer et al. 2021)
+  - `hopfield-boltzmann` — stochastic recall at a temperature: variations around the learned patterns, simulated annealing (Hinton & Sejnowski 1985)
+  - `hopfield-continu` — graded outputs between 0 and 1, patterns learned as fixed points by the delta rule (Hopfield 1984)
+
+All of them share the same conventions: `learn` makes one step and returns the network, networks can be traced (`trace-activation`), drawn as graphs (`write-dot`, Graphviz) and, for MLP, SOM and the associative memories, watched live in the Ltk window. MLP, SOM and transformer networks can be driven in real time over UDP or Open Sound Control (the transformer frame by frame, in a sliding window).
 
 
 ## Contributing & TO-DO

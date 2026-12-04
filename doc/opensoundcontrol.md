@@ -51,7 +51,7 @@ run it at the REPL, send something from Pd/Max, see it printed.
 ```
 
 One method on `ann` itself, so it works for *every* architecture — including one that lives outside
-`:neuromuse` entirely, like `fred/transformer.lisp`'s `transformer` class, since all it needs is a
+`:neuromuse` entirely, since all it needs is a
 `setf`-able accessor or an ordinary function. The name — a parameter to set, or an action to trigger —
 is the **last segment of the OSC address** — the usual OSC convention, and what most
 controllers/patches naturally produce:
@@ -97,14 +97,27 @@ form).
 ```lisp
 #+sbcl (defmethod osc-input-server ((ann som) (port number) (lenght number)) ...)
 #+sbcl (defmethod osc-input-server ((ann mlp) (port number) (lenght number)) ...)
+#+sbcl (defmethod osc-input-server ((ann transformer) (port number) (lenght number)) ...)
 ```
 
-Only `som` and `mlp` have a method today — the same scope as `udp.lisp`'s `input-server`. The numeric
-arguments of each received message become `(input ann)`; for a `som` this also computes and stores the
-winner and its activation (`(setf (winner ann) (find-winner ann))`, then `activation`); for an `mlp` it
-triggers `run-mlp`. Other architectures (`transformer`, `perceptron`, `hopfield`, `auto-assoc`,
-`rosom`) don't have a method yet — add one the same way if needed, following `udp.lisp`'s
-`input-server` for the pattern.
+`som`, `mlp` and `transformer` have a method — the same scope as `udp.lisp`'s `input-server`. The numeric
+arguments of each received message become the network's input; for a `som` this also computes and stores
+the winner and its activation (`(setf (winner ann) (find-winner ann))`, then `activation`); for an `mlp`
+it triggers `run-mlp`. For a `transformer` (Dec. 2026), each message is **one frame**: `push-input`
+appends it to a sliding window of the last `(window ann)` frames, then runs the network, so `(output
+ann)` is the prediction of the next frame — the way to play a trained transformer live, frame by frame,
+from Pd or Max. Other architectures (`perceptron`, `rosom`, the associative memories `auto-assoc`,
+`hopfield` and its variants) don't have a method yet — add one the same way if needed, following
+`udp.lisp`'s `input-server` for the pattern.
+
+```lisp
+(make-transformer tr 2 2 :window 16)                  ;; 2 values per frame in, 2 out
+(setf (superdaemon tr) t (latence tr) 0.01)
+(start-daemon tr "tr-osc-input"  (lambda () (osc-input-server tr 9003 1024)))
+(start-daemon tr "tr-osc-output" (lambda () (osc-output-server tr "127.0.0.1" 9001)))
+;; Pd: [oscformat /neuromuse/input] <- [list 0.3 0.7], then [udpsend 127.0.0.1 9003];
+;; the prediction comes back on 9001 at /neuromuse/output
+```
 
 ## 4. Sending a network's output
 
@@ -114,11 +127,14 @@ and the lower-level primitive (`send-osc`, §1) for anything that needs its own 
 ```lisp
 #+sbcl (defmethod osc-output-server ((ann som) (ip string) (port number) &optional address) ...)
 #+sbcl (defmethod osc-output-server ((ann mlp) (ip string) (port number) &optional address) ...)
+#+sbcl (defmethod osc-output-server ((ann transformer) (ip string) (port number) &optional address) ...)
 ```
 
 Mirrors `udp.lisp`'s `output-server`: while `(superdaemon ann)` is true, sends `(output ann)` as the
 arguments of an OSC message at `address` (default `"/neuromuse/output"`), paced by `(latence ann)`.
-Same scope as `osc-input-server` — `som`/`mlp` only.
+Same scope as `osc-input-server` — `som`, `mlp` and `transformer`; the `transformer` method sends
+nothing until a first frame has arrived (its output is empty before that). Its control (temperature,
+learning rate, `generate`…) needs no method of its own: `osc-control-server` (§2) works on any network.
 
 ```lisp
 (setf (superdaemon xor) t (latence xor) 0.05)
@@ -127,8 +143,8 @@ Same scope as `osc-input-server` — `som`/`mlp` only.
 
 For anything that doesn't fit "push the current output every `latence` seconds" — scheduling discrete
 note-on/note-off events from a trained network's predictions, for instance — call `send-osc` directly
-instead of going through `osc-output-server`. That's how `fred/acdll/examples/acdll-transformer.lisp`'s
-`play-events-osc` drives Pd in real time: it decodes each predicted frame into notes and calls
+instead of going through `osc-output-server`. That's how `play-events-osc` (`src/osc.lisp`, used by
+`fred/auclairdelalune/examples/acdll-transformer.lisp`) drives Pd in real time: it decodes each predicted frame into notes and calls
 `send-osc` itself for each note-on/note-off, timed against a tempo, rather than streaming the raw
 `(output ann)` vector on a fixed clock.
 
@@ -165,8 +181,10 @@ notices at its next `sleep`-paced wakeup — quick. A control or input server is
 `socket-receive`, so it won't notice until the next packet actually arrives, which may be never. For
 an immediate stop, either send one more (even a throwaway) packet to unblock it, or keep the thread
 object `mk-process` returns and kill it directly with `sb-thread:terminate-thread` — the same thing
-`fred/acdll/examples/acdll-transformer.lisp`'s `stop-osc` does for a scheduled `play-events-osc` job
+`stop-osc` (`src/osc.lisp`) does for a scheduled `play-events-osc` job
 (`*osc-player*`, joined rather than killed there, since that loop isn't blocked on a socket).
+
+Step-by-step recipe (in French) for freeing ports still held by an image: [liberer-ports-udp.md](liberer-ports-udp.md).
 
 ## 6. Toward Pd
 
