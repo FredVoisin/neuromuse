@@ -532,7 +532,7 @@ DARK-PRELUDE."
                       (edge-attrs w :color color :edge-label edge-label :max-weight max-w))))
           (format stream "}~%"))))))
 
-(defmethod write-dot ((ann hopfield) &optional path
+(defmethod write-dot ((ann memoire-associative) &optional path
                        &key (format :dot) (engine "neato") color (edge-label t) node-label
                          (scale 1.2) (threshold 0) dark)
   "Grille de cellules de ANN (CELL-GRID-DOT-SOURCE), pas la vue EDGES/NODES
@@ -542,19 +542,6 @@ plutot que la « boule de poils » qu'un moteur libre produirait sur un graphe
 aussi dense. ENGINE \"neato\" par defaut, meme raison que pour SOM
 (POS=\"x,y!\" respecte directement). DARK (nil par defaut) : fond noir et
 texte/contours blancs, cf. DARK-PRELUDE."
-  (when (not path) (setf path (format nil "~(~A~).~(~A~)" (name ann) format)))
-  (render-dot (cell-grid-dot-source ann :color color :edge-label edge-label :node-label node-label
-                                    :scale scale :threshold threshold :dark dark)
-              path format engine)
-  (format t "~& ~S : graphe de grille ecrit dans ~S~@[, rendu par ~A~]"
-          (name ann) path (unless (string-equal (string format) "dot") engine))
-  (values))
-
-(defmethod write-dot ((ann auto-assoc) &optional path
-                       &key (format :dot) (engine "neato") color (edge-label t) node-label
-                         (scale 1.2) (threshold 0) dark)
-  "Comme WRITE-DOT sur HOPFIELD (CELL-GRID-DOT-SOURCE) : NET a la meme forme
-(tableau IN-SIZE x IN-SIZE symetrique) pour les deux classes."
   (when (not path) (setf path (format nil "~(~A~).~(~A~)" (name ann) format)))
   (render-dot (cell-grid-dot-source ann :color color :edge-label edge-label :node-label node-label
                                     :scale scale :threshold threshold :dark dark)

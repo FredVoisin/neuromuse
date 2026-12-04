@@ -721,7 +721,7 @@ la derniere fenetre ouverte de chaque sorte."
     (mk-process "neuromuse-gui"
                 (lambda ()
                   (apply (cond ((typep net 'som) #'launch-som-gui)
-                               ((typep net 'auto-assoc) #'launch-auto-assoc-gui)
+                               ((typep net 'memoire-associative) #'launch-auto-assoc-gui)
                                (t #'launch-gui))
                          source args)))))
 
@@ -1137,16 +1137,29 @@ Tk, Ltk et l'affichage sans toucher a un reseau."
 ;; dependance a Ltk -- reprise ici telle quelle, cf. WRITE-DOT sur
 ;; hopfield/auto-assoc dans read-write.lisp pour l'autre usage).
 
-(defmethod gui-snapshot ((source auto-assoc))
+(defgeneric activite-cellule (source v)
+  (:documentation "La valeur V d'une cellule de SOURCE ramenee a 0..1 pour la grille."))
+
+(defmethod activite-cellule ((source memoire-associative) v)
+  ;; HOPFIELD et ses sous-classes : sorties 0/1, ou 0..1 (HOPFIELD-CONTINU)
+  (max 0.0 (min 1.0 (float v))))
+
+(defmethod activite-cellule ((source auto-assoc) v)
+  ;; (output self) est bipolaire (RUN-AUTO-ASSOC, TANH) : -1..1 ramene a 0..1
+  (/ (1+ v) 2.0))
+
+(defmethod gui-snapshot ((source memoire-associative))
+  ;; AUTO-ASSOC et tous les HOPFIELD (MEMOIRE-ASSOCIATIVE, hopfield.lisp) : la
+  ;; grille montre (output source), la courbe la distance entre l'entree et le
+  ;; rappel (reconstruction d'AUTO-ASSOC, ou motif rappele d'un HOPFIELD).
   (let* ((n (in-size source))
-         (output (output source))
+         (output (and (output source) (coerce (output source) 'list)))
          (input (coerce (input source) 'list)))
     (multiple-value-bind (cols rows) (grid-shape n)
       (make-auto-assoc-snapshot
        :rows rows :cols cols
-       ;; (output self) est bipolaire (RUN-AUTO-ASSOC, TANH) -- -1..1 ramene
-       ;; a 0..1 pour ACTIVITY->GRAY, comme ailleurs dans ce fichier.
-       :activity (mapcar (lambda (v) (/ (1+ v) 2.0)) output)
+       ;; ramene a 0..1 pour ACTIVITY->GRAY (ACTIVITE-CELLULE, selon la classe)
+       :activity (mapcar (lambda (v) (activite-cellule source v)) output)
        :distance (when output (euclidian input output))
        :status (format nil "~A : ~D cellule~:P (grille ~Dx~D) | learn ~,3F"
                         (name source) n rows cols (learn-fact source))

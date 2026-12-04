@@ -26,6 +26,7 @@ those of the git history: *online since* is the first commit of the document, *l
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |
 | [som-distances.md](som-distances.md) | SOM distances, neighbourhood and grid topologies: the October 2026 changes | FR | 2026-10-05 | 2026-10-20 |
 | [auto-assoc-exemples.md](auto-assoc-exemples.md) | Auto-associative memory, and its use on stage in 2001 (*L'Écarlate*) | EN | 2026-10-01 | 2026-10-01 |
+| [memoires-associatives.md](memoires-associatives.md) | *Mémoires associatives* : `auto-assoc`, Hopfield and five new variants (sparse, sequence, modern, Boltzmann, continuous), their common parent class, and how a continuous Hopfield is trained | FR | 2026-12-04 | 2026-12-04 |
 
 ## Input, output, real time
 

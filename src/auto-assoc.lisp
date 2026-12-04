@@ -30,23 +30,24 @@
 
 (in-package :neuromuse)
 
-(defclass auto-assoc (ann)
-  ((name :initform 'auto-assoc :initarg :name :accessor name :type symbol)
-   (in-size :initform 2 :initarg :in-size :accessor in-size :type integer)
-   (net :initform nil :initarg :net :accessor net :type (or null array))
-   (previous :initform '() :initarg :previous :accessor previous :type list))
+(defclass auto-assoc (memoire-associative)
+  ((name :initform 'auto-assoc))
+  ;; IN-SIZE, NET, PREVIOUS et LEARNING-RULE (WIDROW-HOFF par defaut) sont
+  ;; herites de MEMOIRE-ASSOCIATIVE (hopfield.lisp), comme PRINT-OBJECT,
+  ;; CHECK-SHAPE, EDGES et LEARN-MOTIFS.
   (:documentation
    "Memoire auto-associative (un seul auto-encodeur lineaire a une couche :
 pas de goulot d'etranglement, IN-SIZE neurones s'associant entre eux).
 NET est un tableau CL IN-SIZE x IN-SIZE (pas une liste comme pour
 mlp/perceptron, ni des instances NEURON comme pour som/rosom) : NET[i][j]
 est le poids entre les cellules i et j, toujours egal a NET[j][i] -- LEARN
-le maintient symetrique a chaque mise a jour."))
-
-(defmethod print-object ((self auto-assoc) stream)
-  (format stream "<auto-assoc ~S: ~D cell~:P>"
-          (string (name self)) (in-size self))
-  (values))
+le maintient symetrique a chaque mise a jour. Sous-classe de
+MEMOIRE-ASSOCIATIVE, comme HOPFIELD : c'est, a peu pres, UN pas de rappel de
+HOPFIELD-CONTINU (meme regle delta, meme LEARNING-RULE), mais sans
+dynamique (RUN-AUTO-ASSOC : un seul passage), avec la diagonale apprise
+(w_ii peut reproduire seul l'entree) et TANH au rappel contre LOGISTIC a
+l'apprentissage. Sa distance de reconstruction est un filtre de nouveaute
+(cf. doc/auto-assoc-exemples.md)."))
 
 (defun init-auto-assoc-net (in-size)
   "Matrice IN-SIZE x IN-SIZE de poids aleatoires dans [-1, 1[, symetrique
@@ -80,19 +81,10 @@ le maintient symetrique a chaque mise a jour."))
               :net (init-auto-assoc-net ,in-size)
               :creation-date (get-universal-time))))))
 
-(defmethod check-shape ((self auto-assoc) &key input goal)
-  "AUTO-ASSOC n'a pas de but separe (il apprend a reproduire (input self)
-lui-meme) : GOAL est ignore."
-  (declare (ignore goal))
-  (when input
-    (assert (= (length input) (in-size self)) ()
-            "~S attend une entree de longueur ~D, recue ~D."
-            self (in-size self) (length input)))
-  self)
-
 (defmethod learn ((self auto-assoc))
   "Un pas d'apprentissage : presente (input self), et corrige chaque
-synapse par la regle de Widrow-Hoff (WIDROW-HOFF, maths.lisp) a partir de
+synapse par (learning-rule self) -- par defaut la regle de Widrow-Hoff
+(WIDROW-HOFF, maths.lisp) -- a partir de
 l'activation de chaque cellule : activation_i = somme_j NET[i][j] * IN[j]
 (FIX : le code de 2001, TRAIN-AA, utilisait (ELT INPUT I) au lieu de
 (ELT INPUT J) dans cette somme et dans le XI de WIDROW-HOFF -- l'activation
@@ -108,22 +100,13 @@ Renvoie SELF, comme tout LEARN."
           (incf activation (* (aref (net self) i j) (elt input j))))
         (dotimes (j (length input))
           (setf (aref (net self) i j)
-                (widrow-hoff (aref (net self) i j) (elt input i)
-                             (logistic activation) (elt input j) l)
+                (funcall (learning-rule self)
+                         (aref (net self) i j) (elt input i)
+                         (logistic activation) (elt input j) l)
                 (aref (net self) j i)
                 (aref (net self) i j)))))
     (setf (epoch self) (1+ (epoch self)))
     (values self)))
-
-(defmethod edges ((self auto-assoc))
-  "Les arcs de SELF : (net self) est un tableau IN-SIZE x IN-SIZE
-symetrique -- un seul arc par paire (i < j), pas les deux sens. Noeuds
-identifies par l'indice de cellule (un entier), meme convention que
-EDGES sur HOPFIELD."
-  (let ((net (net self)) (n (in-size self)))
-    (loop for i below n
-          append (loop for j from (1+ i) below n
-                       collect (list i j (aref net i j))))))
 
 (defmethod run-auto-assoc ((self auto-assoc) &key in (fct #'tanh))
   "Rappel : pour chaque cellule i, (FCT (somme_j NET[i][j] * IN[j])) -- IN
