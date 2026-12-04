@@ -206,8 +206,7 @@ meme convention que RUN-MLP/RUN-PERCEPTRON."
 ;;; D'apres L. Calcraft, R. Adams & N. Davey, « The Performance of Sparsely-
 ;;; Connected 2D Associative Memory Models with Non-Random Images », dans
 ;;; Mayor, Ruh & Plunkett (ed.), Connectionist Models of Behaviour and
-;;; Cognition II, World Scientific, 2009, p. 103-114 (cf.
-;;; fred/misc/connectionist-models-II-pour-neuromuse.md, n° 3).
+;;; Cognition II, World Scientific, 2009, p. 103-114.
 ;;;
 ;;; Ce qui change par rapport a HOPFIELD :
 ;;; - CONNEXIONS : une matrice IN-SIZE x IN-SIZE de 0/1, CONNEXIONS[j][i] = 1

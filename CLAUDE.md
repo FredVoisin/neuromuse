@@ -32,7 +32,8 @@ Load the system via ASDF from an SBCL REPL started in this directory (or with th
 this order: `neuromuse` (package definition), `neuromuse-main` (core classes/generics), `misc` (generic
 Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra, SOM topology math —
 depends on `make-listarray` from `misc`, hence loading after it), `mlp`, `perceptron`, `hopfield`,
-`auto-assoc`, `som`, `rosom`, `read-write`, `udp`. Load order matters — later files depend on
+`auto-assoc`, `som`, `rosom`, `read-write`, `udp` (the actual `.asd` also has
+`utils`, `transformer`, `midi`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
 (numerical/matrix code vs. generic utilities), with the duplicate `make-new-symbol` definition (also in
@@ -59,7 +60,10 @@ Run the test suite with:
 construction/shape, one deterministic MLP-training-reduces-error check (fixed `*random-state*` seed, so
 it's not flaky), rmlp construction, som/rosom construction+activation+winner-finding, and som's
 distance options (`'euclidian` default vs `'neuromuse-distance`) and `learn` (normalized
-neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine). It's wired up
+neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine), and the
+associative memories (Dec. 2026: `hopfield-creux` small-world wiring, perceptron-rule capacity and noise correction,
+directed edges; `hopfield-moderne` capacity; `hopfield-sequence` replay; `hopfield-boltzmann` at T = 0 and T = 2,
+`energie`; `hopfield-continu` fixed points and completion). It's wired up
 via a second system, `neuromuse-test`, defined at the bottom of `neuromuse.asd`
 (`:depends-on (:neuromuse :prove)`, loads `tests/neuromuse.lisp`) and referenced from `neuromuse`'s
 `:in-order-to ((test-op (test-op "neuromuse-test")))`. Requires Quicklisp for `:prove`.
@@ -90,8 +94,10 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   own multi-epoch loop (unrenamed — it's the driver, not the one-step primitive, same role as
   `train-pinson-som`) now does the `setf` itself before each call, and reads that former return value
   off `(current-error self)` instead.
-- `hopfield` (`src/hopfield.lisp`, subclass of `ANN`) and `auto-assoc` (`src/auto-assoc.lisp`, subclass
-  of `ANN`) — both ported from `legacy/neuromuse-2001-concert/"ANN 1.4.lisp"` (MCL, 2001), class names
+- `hopfield` (`src/hopfield.lisp`) and `auto-assoc` (`src/auto-assoc.lisp`), both subclasses of
+  `memoire-associative` (defined at the top of `src/hopfield.lisp`, Dec. 2026: shared slots `in-size`/`net`/
+  `previous`/`learning-rule`, `print-object`, `check-shape`, `edges`, `learn-motifs`, one `write-dot`, and the GUI
+  window, which now opens for every Hopfield too; see doc/memoires-associatives.md) — both ported from `legacy/neuromuse-2001-concert/"ANN 1.4.lisp"` (MCL, 2001), class names
   unchanged from there. `net` for either is a plain CL `in-size x in-size` 2D array (not a list like
   mlp/perceptron, nor `neuron` instances like som/rosom) of symmetric synaptic weights,
   `(aref net i j)` always equal to `(aref net j i)`. `hopfield` is a classic associative memory: `learn`
@@ -123,7 +129,30 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   [doc/auto-assoc-exemples.md](../doc/auto-assoc-exemples.md) for the 2001 use of a 180-cell
   `auto-assoc` (`ecarl180`) to analyze a dancer's movement live on stage, fed over MIDI from
   [LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp), the reconstruction-distance signal that
-  produced being exactly what the new viewer's curve plots today. `hopfield` has no `gui-snapshot` yet.
+  produced being exactly what the new viewer's curve plots today. `hopfield` and its variants share `auto-assoc`'s viewer (through `memoire-associative`).
+  `hopfield-creux` (`src/hopfield.lisp`, subclass of `hopfield`, Dec. 2026) follows Calcraft,
+  Adams & Davey 2009 (*Connectionist Models of Behaviour and Cognition II*, p. 103): the **perceptron rule** instead of
+  Hebb (`learn` corrects the incoming weights of each cell whose local field is on the wrong side of `seuil`, T = 10,
+  at rate 1/k; `learn-motifs` repeats until all fields are correct) and an optional sparse **small-world**
+  connectivity, `connexions` (`connexions-petit-monde`: cells on a square grid placed by `2d`/`d2`, the `voisins`
+  window of radius `voisinage` on a torus, then a fraction `rebranchement` rewired at random). `connexions[j][i]` = 1
+  when j feeds i; weights are no longer symmetric, absent ones stay 0 (`init-hopfield-net`), so the inherited
+  `run-hopfield` is reused, on the input mapped to +-1 like in `learn`; `rappeler` iterates it to a fixed point;
+  `edges` lists directed arcs. Tested: 20 random patterns on 100 cells all stable and corrected (Hebb fails from
+  ~0.138 N). `make-hopfield` takes `:class` and initargs to build it. Three more subclasses, same file: `hopfield-moderne` (dense associative memory,
+  Krotov & Hopfield 2016 / Ramsauer et al. 2021: `learn` keeps the patterns as +-1 lists in `motifs`, recall is
+  `sign(Xt softmax(beta X xi))`, an attention layer over the stored patterns, reusing `softmax`/`dot-product`; 300
+  patterns on 100 cells recalled exactly from 20 % noise), `hopfield-sequence` (subclass of `hopfield-creux`:
+  asymmetric Hebb, `net[j][i] += xi_i(t) xi_j(t-1)/k`, Sompolinsky & Kanter 1986; `apprendre-suite`, `rejouer`),
+  `hopfield-boltzmann` (inherited Hebb `learn`, stochastic asynchronous Glauber recall at temperature `temp` through
+  `boltzmann`; `echantillonner` with an optional annealing schedule). `rappeler` (iterate to a fixed point) and
+  `energie` are defined on `hopfield` itself. `hopfield-continu` (Hopfield 1984, graded 0..1 outputs through `logistic` of slope
+  `gain`, Euler dynamics `v += pas-temps (-v + g(W v + b))` to a fixed point): patterns are learnt as fixed points
+  by a delta rule, the same `learning-rule` slot and `(w ti oi xj l)` signature as `auto-assoc` (default
+  `widrow-hoff`), zero diagonal, learnt biases; `symetrique` (default nil) symmetrizes W after each step -- measured:
+  symmetrized, patterns become unstable approximate fixed points; non-symmetric, exact attracting ones. 3 patterns on 30
+  cells: noise 0.12 -> 0.004, one third masked completed; at 6 patterns on 30 the basins vanish. `learn-motifs` is
+  defined on `hopfield` (repeat until the net stops changing, or `passes`).
   Neither class has a `save` or `activation-state` method (no file saving, no `trace-activation`
   support) — not ported, since nothing asked for it and both would need real design decisions (a 2D
   array doesn't serialize or trace the way `som`'s neuron list or `mlp`'s weight-matrix list do). The
@@ -144,7 +173,17 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   alongside the `neuron`/`list`/`t` `save` methods it used to sit next to in `neuromuse-main.lisp` — see
   "Reading and writing a network to a file (read-write.lisp)" below.
 - `rmlp` (`src/mlp.lisp`, subclass of `mlp`) — recurrent MLP (Elman style): one hidden layer's
-  activation feeds back into the input on the next step via `recurrent-layer-activation`.
+  activation feeds back into the input on the next step via `recurrent-layer-activation`. Since Dec. 2026
+  `recurrent-layer` may also be a list of hidden-layer indices: their activations are concatenated as the memory
+  (`couche-recurrente-p`, `rmlp-taille-memoire`); `make-rMLP` accepts an index or a list, e.g.
+  `(make-rMLP r 4 2 (0 1) 12 12)`.
+- `transformer` (`src/transformer.lisp`, subclass of `ANN`) — a small decoder (Vaswani et al. 2017): causal
+  multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding added to
+  the input, one or more layers; `net` in lists of lists, built by `make-transformer`, trained by `backpropagate`/
+  `learn`/`train-transformer` on sequences (`goal` one frame per position), `run-transformer` puts every position's
+  output in `outputs` and the last one in `output`; `push-input` slides a window of `window` frames for real-time use
+  (UDP/OSC servers, see below); `generate`, `save`, `write-dot` (also of the attention, `transformer-attention-dot-
+  source`).
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
@@ -205,6 +244,26 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   `(learn a-rosom)` fell through to `som`'s own method and failed deep inside `find-winner` with a
   confusing "no applicable method for `ID`" error, since `(net rosom)` isn't a flat neuron list — same
   problem `rosom`'s `gui-snapshot`/`activation-state`/`save` methods guard against explicitly, below.)
+
+- `src/fidelite.lisp`, optional system `neuromuse/fidelite` (depends on `:refrains`, Fred's GPL-3.0
+  morphology library, `~/projets/refrains`; kept out of the core like `neuromuse/gui`): fidelity of a played
+  song to a true one. Bands -> levels 0..5 (`niveaux`), one alphabet per species by `refrains:class-num` on
+  the true songs' non-silent frames (`alphabet-chants`, deterministic initial centres), every frame (true or
+  played) gets its nearest centre (`transcrire`); measures (`*mesures*`) normalized by their value for
+  silence. Retained by Fred from the battery `examples/fidelite-batterie.lisp` (Nov. 2026):
+  `*poids-fidelite*` = 2·frame euclidean + 1·edit distance of transcriptions + 2·|ΔShannon entropy|, 24
+  classes (5 inversions / 1092 pairs). No DTW, no note-boundary Hamming (Fred's decisions).
+  Two representations (`*representations*`, `representation-chants`, `avec-representation`): `:bandes` and
+  `:hauteur-niveau`, a pitch + level transcription (`*chants-hn*`, data kept outside this repository; frames `(h n)` aligned frame
+  for frame with the band file: n = level of the spectral peak 1.6–8.8 kHz on the same 0..1 dB scale, h =
+  log2(f/1600)/log2(8800/1600), zero-padded FFT + parabolic interpolation + 3-frame median inside notes, `(0 0)` when
+  unvoiced). Its levels (`niveaux-hauteur-niveau`): 12 pitch levels (`*hauteur-classes*`) x the 0..5 level; the
+  retained weights give 7 inversions / 1092 on it. `niveaux` calls `*niveaux-trame*`, which `mesure-fidelite`
+  captures in its closure (SBCL threads don't inherit dynamic bindings). `evoluer` and `batterie` take
+  `:representation`.
+
+The `neuromuse` system must load on its own: no file in `src/` may depend on code that lives outside this
+repository.
 
 Instances are not just returned values — `initialize-instance :after` methods intern a fresh symbol
 for each instance via `make-new-symbol` and bind the instance as that symbol's value (e.g. creating an
@@ -356,6 +415,16 @@ threaded daemons driven by its `superdaemon` flag, dispatched via generic functi
   network (i.e. remote parameter control, e.g. adjusting `learn-fact` or `temp` live).
 - `output-server` — periodically pushes `(output ann)` out over UDP, paced by `(latence ann)`.
 
+`transformer` has `input-server`/`control-server`/`output-server` (udp.lisp) and `osc-input-server`/
+`osc-output-server` (osc.lisp; control goes through the generic `osc-control-server` on `ann`), added Dec. 2026: each
+packet or OSC message is one frame, given to `push-input` (sliding window of `window` frames, then
+`run-transformer`), and `(output ann)` -- the prediction of the next frame -- is sent back; its UDP `control-server`
+sets the slot through `(fdefinition (list 'setf sym))` on the method's own argument, with the name looked up in
+`:neuromuse`, unlike the `som`/`mlp` ones (see below). Tested end to end on localhost.
+
+The `som`/`mlp` `control-server` methods write `(setf (,cmd ann) ,val)`, which under `eval` refers to a
+*global* `ann`, not the method's argument — a pre-existing bug, left as is.
+
 This is the mechanism referenced in the README for driving Max/PureData or other real-time environments
 externally over the network. Threads are started with `mk-process` (`src/neuromuse-main.lisp`), which
 wraps `sb-thread:make-thread` under SBCL or MCL's process API under `#+mcl`.
@@ -452,7 +521,10 @@ time. Two things worth knowing if you touch this:
   `som-guarded-refresh` same as any other) rather than silently misreading that structure.
 
 `(net auto-assoc)` is a plain CL 2D array (`src/auto-assoc.lisp`), not a flat neuron list either, so the
-auto-assoc viewer (section 9 of `gui.lisp`) is its own parallel implementation again (own
+auto-assoc viewer (section 9 of `gui.lisp`) -- since Dec. 2026 specialized on `memoire-associative`, so it also
+opens for `hopfield` and every Hopfield variant, `activite-cellule` mapping each class's output to 0..1 (-1..1 for
+`auto-assoc`, 0/1 or 0..1 for the Hopfields), and the curve showing the input-to-recall distance -- is its own
+parallel implementation again (own
 `auto-assoc-viewer`/`auto-assoc-snapshot` structs, `auto-assoc-refresh`/`launch-auto-assoc-gui`/
 `auto-assoc-gui`). `(neuromuse-gui:gui some-auto-assoc)` dispatches to it automatically; `demo-auto-assoc`
 is the fake-data equivalent of `demo`/`demo-som`. Simpler than the SOM viewer: no input row, no separate
@@ -484,7 +556,8 @@ worth knowing if you touch this:
 `examples/` holds small, runnable demo scripts (load them after `(asdf:load-system :neuromuse)`):
 `mlp-test.lisp` / `mlp-test2.lisp` (MLP backpropagation, e.g. learning XOR), `rmlp-test.lisp` (recurrent
 MLP), `4accel2mlp.lisp` / `AirLedZep.lisp` / `test-eurecom1804.lisp` (feeding real sensor/audio-derived
-data into an MLP), and `testing.lisp` (bare UDP send/receive smoke test). These assume the `:neuromuse`
+data into an MLP), and `testing.lisp` (bare UDP send/receive smoke test).
+Data paths are relative to the neuromuse directory: in SLIME, `,cd` there first. These assume the `:neuromuse`
 package is current (`(in-package :neuromuse)`) since they reference unqualified symbols like `make-mlp`.
 
 ## Code conventions in this repo
