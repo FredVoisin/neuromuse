@@ -1,6 +1,13 @@
 ;;;; perceptron.lisp
 ;;;; Perceptron simple (une seule couche de synapses, entrées -> sorties),
-;;;; apprentissage par la règle de Widrow-Hoff (règle delta), biais optionnel.
+;;;; biais optionnel, deux règles d'apprentissage au choix (slot REGLE) :
+;;;;   :rosenblatt (défaut, celle de 1999) -- la règle de Widrow-Hoff sur la
+;;;;     sortie à seuil : on ne corrige que les sorties fausses ;
+;;;;   :calcraft -- la règle du perceptron à MARGE de Calcraft, Adams & Davey
+;;;;     (2009, d'après Gardner 1988 ; Krauth & Mézard 1987) : on corrige toute
+;;;;     sortie dont le champ n'est pas du bon côté du seuil avec au moins MARGE
+;;;;     de marge, même juste ; buts en +-1, pas normalisé 1/k. C'est la règle de
+;;;;     HOPFIELD-CREUX (hopfield.lisp), ici pour un perceptron hétéro-associatif.
 ;;;;
 ;;;; Portage dans neuromuse du perceptron original
 ;;;; IRCAM, mars 1999 (perceptron.lisp / run_perceptron.lisp, package :om,
@@ -34,7 +41,11 @@
    (learn-fact :initform 0.1 :initarg :learn-fact :accessor learn-fact :type float)
    (out-fun :initform #'binary :initarg :out-fun :accessor out-fun :type function)
    (target-error :initform 0.0 :initarg :target-error :accessor target-error :type number)
-   (stop :initform 1000 :initarg :stop :accessor stop :type integer))
+   (stop :initform 1000 :initarg :stop :accessor stop :type integer)
+   (regle :initform :rosenblatt :initarg :regle :accessor regle
+          :documentation ":rosenblatt (defaut) ou :calcraft (perceptron a marge), voir LEARN.")
+   (marge :initform nil :initarg :marge :accessor marge
+          :documentation "Marge de la regle :calcraft ; NIL : 10 (Calcraft et al.), 0 pour :rosenblatt."))
   (:documentation
    "Perceptron simple (Rosenblatt), sans couche cachée.
 NET est une liste de IN-SIZE lignes de OUT-SIZE poids : (nth j (nth i net)) est
@@ -51,11 +62,16 @@ TEMP est alors la température et doit être > 0).
 TARGET-ERROR est le taux d'erreur (entre 0 et 1) toléré en fin d'apprentissage
 (nom propre au perceptron : contrairement au THRESHOLD du mlp, qui est aussi un
 paramètre des fonctions de transfert, celui-ci ne sert qu'à TRAIN-PERCEPTRON),
-STOP le nombre maximum d'époques par appel à TRAIN-PERCEPTRON."))
+STOP le nombre maximum d'époques par appel à TRAIN-PERCEPTRON.
+REGLE choisit la règle d'apprentissage de LEARN : :ROSENBLATT (défaut,
+Widrow-Hoff sur la sortie à seuil, comme en 1999) ou :CALCRAFT (perceptron à
+marge, Calcraft et al. 2009), MARGE étant alors la marge exigée (10 par
+défaut). Voir LEARN."))
 
 (defmethod print-object ((self perceptron) stream)
-  (format stream "<perceptron ~S: ~D input~:P, ~D output~:P~:[~;, bias~]>"
-          (string (name self)) (in-size self) (out-size self) (bias self))
+  (format stream "<perceptron ~S: ~D input~:P, ~D output~:P~:[~;, bias~]~:[~;, ~(~A~)~]>"
+          (string (name self)) (in-size self) (out-size self) (bias self)
+          (not (eq (regle self) :rosenblatt)) (regle self))
   (values))
 
 (defun init-perceptron-net (in-size out-size &key (range 2.0) bias)
@@ -65,7 +81,7 @@ plus une ligne de poids de biais si BIAS est vrai."
   (make-listarray (if bias (1+ in-size) in-size) out-size
                   #'(lambda () (- (random (float range)) (/ range 2)))))
 
-(defmacro make-perceptron (name in out &key (range 2.0) bias)
+(defmacro make-perceptron (name in out &key (range 2.0) bias (regle :rosenblatt) marge)
   ;; comme make-MLP (mlp.lisp) : l'expansion est du CODE qui construit
   ;; l'instance au chargement, pas une instance littérale.
   (cond ((not (boundp name))
@@ -75,6 +91,8 @@ plus une ligne de poids de biais si BIAS est vrai."
               :in-size ,in
               :out-size ,out
               :bias ,bias
+              :regle ,regle
+              :marge ,marge
               :net (init-perceptron-net ,in ,out :range ,range :bias ,bias)
               :creation-date (get-universal-time))))
         ((ann-p (symbol-value name))
@@ -87,6 +105,8 @@ plus une ligne de poids de biais si BIAS est vrai."
               :in-size ,in
               :out-size ,out
               :bias ,bias
+              :regle ,regle
+              :marge ,marge
               :net (init-perceptron-net ,in ,out :range ,range :bias ,bias)
               :creation-date (get-universal-time))))))
 
@@ -141,41 +161,79 @@ met à jour (output self) et la renvoie sous forme de liste."
 ;;; Apprentissage : règle de Widrow-Hoff
 
 (defun perceptron-errors (output goal)
-  "Nombre de cellules de sortie dont la valeur diffère du but."
-  (count 1 (compare-vectors output goal)))
+  "Nombre de cellules de sortie dont la valeur diffère du but. OUTPUT et GOAL
+peuvent etre des listes ou des vecteurs (les buts de examples/perceptron-test.lisp
+sont des vecteurs, la sortie de RUN-PERCEPTRON une liste)."
+  (count 1 (compare-vectors (coerce output 'list) (coerce goal 'list))))
+
+(defmethod marge-effective ((self perceptron))
+  (or (marge self) (if (eq (regle self) :calcraft) 10 0)))
 
 (defmethod learn ((self perceptron))
   "Un pas d'apprentissage : présente le stimulus (input self), compare la
-sortie au but (goal self) et corrige chaque synapse par la règle de
-Widrow-Hoff, w_ij <- w_ij + l (t_j - o_j) x_i (avec x_i = 1 pour le poids
-de biais). Le nombre de sorties erronées AVANT correction est dans
-(current-error self) ensuite ; renvoie SELF, comme LEARN pour mlp/rmlp/som/
-rosom (voir TRAIN-PERCEPTRON plus bas pour la boucle multi-époques -- cette
-methode-ci, renommee depuis LEARN-PERCEPTRON, prenait avant IN/GOAL en
-mots-clefs plutot que de les lire sur SELF ; la boucle fait maintenant le
-SETF elle-meme a chaque stimulus)."
+sortie au but (goal self), un but 0/1 par sortie, et corrige les synapses
+selon (REGLE SELF) :
+- :ROSENBLATT (défaut, 1999) : la règle de Widrow-Hoff sur la sortie à seuil,
+  w_ij <- w_ij + l (t_j - o_j) x_i (x_i = 1 pour le poids de biais, l =
+  LEARN-FACT) : seules les sorties fausses sont corrigées. (current-error
+  self) : le nombre de sorties fausses AVANT correction.
+- :CALCRAFT (Calcraft, Adams & Davey 2009 ; Gardner 1988) : le but devient
+  T_j = 2 t_j - 1 (+-1) et toute sortie dont le champ h_j (somme pondérée,
+  avant le seuil) ne vérifie pas h_j T_j >= MARGE est corrigée, même si elle
+  est déjà juste : w_ij <- w_ij + T_j x_i / k, k le nombre d'entrées (biais
+  compris) -- LEARN-FACT n'est pas utilisé. (current-error self) : le nombre
+  de sorties hors marge. Le perceptron continue donc d'apprendre jusqu'à ce
+  que chaque sortie soit juste « avec de la marge », ce qui le rend plus
+  robuste au bruit. Les entrées sont prises telles quelles : en 0/1, une
+  entrée nulle n'apprend pas ; en +-1, comme chez Calcraft et al., toutes
+  apprennent.
+Renvoie SELF, comme LEARN pour mlp/rmlp/som/rosom (voir TRAIN-PERCEPTRON plus
+bas pour la boucle multi-époques -- cette methode-ci, renommee depuis
+LEARN-PERCEPTRON, prenait avant IN/GOAL en mots-clefs plutot que de les lire
+sur SELF ; la boucle fait maintenant le SETF elle-meme a chaque stimulus)."
   (let* ((stimulus (input self))
          (goal (goal self))
          (output (run-perceptron self :in stimulus))
          (input (perceptron-input self stimulus))
-         (l (learn-fact self))
-         (e (perceptron-errors output goal)))
+         (l (learn-fact self)))
     (assert (= (length goal) (out-size self)) ()
             "~S attend ~D sorties, but de longueur ~D."
             self (out-size self) (length goal))
-    (unless (zerop e)
-      (loop for row on (net self)
-            for i from 0
-            for xi = (elt input i)
-            unless (zerop xi)
-              do (setf (car row)
-                       (loop for w in (car row)
-                             for j from 0
-                             collect (widrow-hoff w (elt goal j) (nth j output) xi l)))))
-    (when (verbose self)
-      (format t "~&~S : ~S <<< ~S, ~D erreur~:P" stimulus goal output e))
-    (setf (output self) output
-          (current-error self) e)
+    (let ((e (ecase (regle self)
+               (:rosenblatt
+                (let ((e (perceptron-errors output goal)))
+                  (unless (zerop e)
+                    (loop for row on (net self)
+                          for i from 0
+                          for xi = (elt input i)
+                          unless (zerop xi)
+                            do (setf (car row)
+                                     (loop for w in (car row)
+                                           for j from 0
+                                           collect (widrow-hoff w (elt goal j) (nth j output) xi l)))))
+                  e))
+               (:calcraft
+                (let* ((h (perceptron-net-activity (net self) input))
+                       (cibles (map 'list (lambda (tj) (- (* 2 tj) 1)) goal))
+                       (m (marge-effective self))
+                       (k (float (length input)))
+                       (a-corriger (loop for hj in h for tj in cibles
+                                         collect (< (* hj tj) m))))
+                  (when (some #'identity a-corriger)
+                    (loop for row on (net self)
+                          for i from 0
+                          for xi = (elt input i)
+                          unless (zerop xi)
+                            do (setf (car row)
+                                     (loop for w in (car row)
+                                           for tj in cibles
+                                           for c in a-corriger
+                                           collect (if c (+ w (/ (* tj xi) k)) w)))))
+                  (count t a-corriger))))))
+      (when (verbose self)
+        (format t "~&~S : ~S <<< ~S, ~D erreur~:P" stimulus goal output e))
+      (setf (output self) output
+            (current-error self) e))
     (values self)))
 
 (defmethod edges ((self perceptron))

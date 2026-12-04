@@ -125,6 +125,30 @@
                                0 0 1 0 0
                                0 0 1 1 0))
 
+;;; Règle de Calcraft (perceptron à marge, Calcraft, Adams & Davey 2009) :
+;;; on corrige aussi les sorties justes tant que leur champ n'a pas une marge
+;;; de 10 ; l'apprentissage est plus long, mais la reconnaissance résiste
+;;; beaucoup mieux au bruit (doc/perceptron.md).
+
+(make-perceptron chiffres-m 30 10 :bias t :regle :calcraft)
+(setf (stop chiffres-m) 3000)
+(train-perceptron chiffres-m *chiffres* *chiffres-buts*)   ; ~1000 époques
+(last-stop chiffres-m)   ; => (n COMPLETED)
+
+;; le même « 1 » déformé que plus haut, puis un « 2 » à deux cellules fausses
+(run-perceptron chiffres-m :in #(0 1 1 0 0
+                                 0 0 1 0 0
+                                 0 0 1 0 0
+                                 0 0 1 0 0
+                                 0 0 1 0 0
+                                 0 0 1 1 0))
+(run-perceptron chiffres-m :in #(1 1 1 1 0
+                                 0 0 0 0 1
+                                 1 1 1 1 1
+                                 1 0 0 0 0
+                                 1 0 0 1 0
+                                 1 1 1 1 1))
+
 ;;; Perceptron probabiliste « à la Boltzmann » (run-perceptron-B en 1999) :
 ;;; la fonction de transfert devient stochastique, TEMP est la température (> 0).
 

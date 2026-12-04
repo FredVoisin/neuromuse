@@ -94,6 +94,12 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   own multi-epoch loop (unrenamed — it's the driver, not the one-step primitive, same role as
   `train-pinson-som`) now does the `setf` itself before each call, and reads that former return value
   off `(current-error self)` instead.
+  Since Dec. 2026 the class has a `regle` slot (and `make-perceptron :regle`): `:rosenblatt` (default, the 1999
+  Widrow-Hoff rule on the thresholded output: only wrong outputs are corrected) or `:calcraft` (the margin perceptron
+  of Calcraft, Adams & Davey 2009, the rule of `hopfield-creux`: targets as +-1, every output whose field h_j has
+  h_j T_j < `marge` (10 by default) is corrected even if right, step T_j x_i / k, `learn-fact` unused,
+  `current-error` = outputs out of margin). Measured: same training targets reached, far more robust to input noise
+  (10 random patterns, 40 inputs, 5 % noise: 0.998 correct vs 0.69).
 - `hopfield` (`src/hopfield.lisp`) and `auto-assoc` (`src/auto-assoc.lisp`), both subclasses of
   `memoire-associative` (defined at the top of `src/hopfield.lisp`, Dec. 2026: shared slots `in-size`/`net`/
   `previous`/`learning-rule`, `print-object`, `check-shape`, `edges`, `learn-motifs`, one `write-dot`, and the GUI

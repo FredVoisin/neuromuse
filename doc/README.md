@@ -21,6 +21,7 @@ those of the git history: *online since* is the first commit of the document, *l
 
 | Document | What it is | Lang. | Online since | Last update |
 |---|---|---|---|---|
+| [perceptron.md](perceptron.md) | *Le perceptron* : the 1999 single-layer network, Rosenblatt's rule and the margin rule of Calcraft et al. (`:regle :calcraft`), with noise-robustness measures | FR | 2026-12-04 | 2026-12-04 |
 | [MLP-exemples.md](MLP-exemples.md) | Training multi-layer perceptrons | EN | 2026-09-27 | 2026-10-01 |
 | [rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) | Why `rmlp` is an Elman network, not a Jordan one: a structural and behavioral test | EN | 2026-07-20 | 2026-10-01 |
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |

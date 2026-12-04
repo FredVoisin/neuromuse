@@ -161,7 +161,7 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 ## Available Architectures
 
 **Supervised and recurrent networks**
-- **Perceptron** — Single-layer classifier (minimal but complete)
+- **Perceptron** — Single-layer classifier (the 1999 program), with two learning rules: Rosenblatt's (default) or the margin perceptron of Calcraft et al. (`:regle :calcraft`), far more robust to noisy inputs ([doc](doc/perceptron.md), in French)
 - **MLP** — Multi-layer perceptron with backpropagation; classic supervised learning ([examples](doc/MLP-exemples.md))
 - **RMLP** — Recurrent MLP, Elman-style: a hidden layer's activation is fed back as input at the next step; one or several hidden layers can be reinjected ([Elman, not Jordan](doc/rmlp-elman-vs-jordan.md))
 - **Transformer** — A small decoder: causal multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding; trained by backpropagation in plain lists, sized for short sequences and live use

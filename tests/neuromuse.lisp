@@ -117,6 +117,36 @@
     (is (second (last-stop p)) 'completed "l'apprentissage converge")
     (is (mapcar #'(lambda (r) (run-perceptron p :in r)) retines) buts
         "chaque rétine donne sa sortie apprise"))
+  ;; regle :calcraft (perceptron a marge, Calcraft et al. 2009) : memes retines
+  (let* ((retines (list (loop for i below 30 collect (if (zerop (mod i 5)) 1 0))
+                        (loop for i below 30 collect (if (= 2 (mod i 5)) 1 0))
+                        (make-list 30 :initial-element 1)))
+         (buts '((1 0 0) (0 1 0) (0 0 1)))
+         (p (make-instance 'perceptron :in-size 30 :out-size 3 :bias t :regle :calcraft
+                           :net (init-perceptron-net 30 3 :bias t))))
+    (train-perceptron p retines buts)
+    (is (second (last-stop p)) 'completed "calcraft : l'apprentissage converge (toutes les marges atteintes)")
+    (is (mapcar #'(lambda (r) (run-perceptron p :in r)) retines) buts
+        "calcraft : chaque rétine donne sa sortie apprise")
+    (ok (every (lambda (r b) (every (lambda (h tj) (>= (* h (- (* 2 tj) 1)) 10))
+                                    (perceptron-activity p :in r) b))
+               retines buts)
+        "calcraft : chaque champ est du bon côté avec une marge >= 10"))
+  ;; la marge rend le perceptron plus robuste au bruit que Rosenblatt
+  (flet ((robustesse (regle)
+           (let ((*random-state* (sb-ext:seed-random-state 5)))
+             (let* ((motifs (loop repeat 10 collect (loop repeat 40 collect (random 2))))
+                    (buts (loop repeat 10 collect (loop repeat 4 collect (random 2))))
+                    (p (make-instance 'perceptron :in-size 40 :out-size 4 :bias t :regle regle
+                                      :net (init-perceptron-net 40 4 :bias t))))
+               (train-perceptron p motifs buts)
+               (/ (loop repeat 20
+                        sum (loop for m in motifs for b in buts
+                                  count (equal b (run-perceptron
+                                                  p :in (mapcar (lambda (x) (if (< (random 1.0) .1) (- 1 x) x)) m)))))
+                  200.0)))))
+    (ok (> (robustesse :calcraft) (+ (robustesse :rosenblatt) .2))
+        "10 % de bruit : calcraft classe nettement mieux que rosenblatt"))
   ;; biais : le ET logique n'est apprenable qu'avec un biais ; le OU EXCLUSIF
   ;; ne l'est jamais (non linéairement séparable, Minsky & Papert 1969)
   (let ((entrees '((0 0) (0 1) (1 0) (1 1)))
