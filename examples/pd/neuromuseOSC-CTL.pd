@@ -61,14 +61,15 @@
 #X msg 561 355 connect 192.168.11.111 9011;
 #X text 770 355 efrog;
 #X msg 483 415 0.01741;
-#X obj 36 423 bng 19 250 50 0 empty empty empty 0 -10 0 12 #fcfcfc #000000 #000000;
-#X text 74 955 --- CHIMÈRE : à chaque geste \, avec la probabilité taux \, le vrai geste du chant B (B < 0 : arrêt) ---;
+#X obj 29 421 bng 19 250 50 0 empty empty empty 0 -10 0 12 #fcfcfc #000000 #000000;
+#X text 74 933 --- CHIMÈRE : à chaque geste \, avec la probabilité taux \, le vrai geste du chant B (B < 0 : arrêt) ---;
 #X floatatom 74 985 5 -1 0 1 chant_B - - 0;
 #X msg 74 1015 list chimère-chant \$1;
 #X obj 300 985 hsl 150 15 0 1 0 0 empty empty taux -2 -8 0 10 #fcfcfc #000000 #000000 0 1;
 #X floatatom 470 985 5 0 1 0 - - - 0;
 #X msg 300 1015 list chimère-taux \$1;
 #X msg 560 1015 list état chimère-chant chimère-taux;
+#X msg 28 497 \; out-vol 1 10;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 2 0 3 0;
@@ -123,6 +124,7 @@
 #X connect 59 0 3 0;
 #X connect 61 0 29 0;
 #X connect 62 0 25 0;
+#X connect 62 0 70 0;
 #X connect 64 0 65 0;
 #X connect 65 0 0 0;
 #X connect 66 0 67 0;
