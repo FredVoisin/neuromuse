@@ -1254,27 +1254,42 @@ N x N, cf. TRANSITION-MATRIX), lisses par ALPHA."
       (loop for x in (normaliser-comptes (ligne-matrice comptes a) alpha)
             for b from 0 do (setf (aref p a b) x)))))
 
-(defun distribution-stationnaire (p &key (iterations 200))
-  "La distribution pi telle que pi = pi P (iteration de la puissance, depuis
-l'uniforme)."
+(defun distribution-stationnaire (p &key (iterations 500))
+  "La distribution pi telle que pi = pi P : iteration de la puissance, depuis
+l'uniforme, de la chaine paresseuse (P + I) / 2, qui a la meme distribution
+stationnaire mais converge aussi quand P est periodique (a -> b ou c -> a :
+l'iteration de P elle-meme oscille, et donnait un PIR faux)."
   (let* ((n (array-dimension p 0))
          (pi* (make-list n :initial-element (/ 1.0 n))))
     (dotimes (k iterations pi*)
-      (setf pi* (loop for b below n
-                      collect (loop for a below n for pa in pi* sum (* pa (aref p a b))))))))
+      (setf pi* (loop for b below n for pb in pi*
+                      collect (* 0.5 (+ pb (loop for a below n for pa in pi* sum (* pa (aref p a b))))))))))
 
-(defun taux-entropie (p)
-  "Taux d'entropie d'une chaine de Markov stationnaire de matrice P :
-somme_a pi_a H(P[a,.]), en nats."
-  (loop for pa in (distribution-stationnaire p)
+(defun poids-etats (comptes)
+  "Le poids de chaque etat : la frequence de ses transitions sortantes dans
+COMPTES (les paires (z x) observees). Un etat jamais suivi de rien, comme un
+symbole vu seulement a la fin, pese 0 : sa ligne de P n'est pas estimee. Avec
+ces poids, le taux d'entropie est l'entropie conditionnelle de la suite (comme
+CONDITIONAL-ENTROPY et MARKOV-INFORMATION de refrains)."
+  (normaliser-comptes (loop for a below (array-dimension comptes 0)
+                            collect (reduce #'+ (ligne-matrice comptes a)))))
+
+(defun taux-entropie (p &optional poids)
+  "Taux d'entropie d'une chaine de Markov de matrice P : somme_a w_a
+H(P[a,.]), en nats, w = POIDS (une liste, cf. POIDS-ETATS), par defaut la
+distribution stationnaire pi de P."
+  (loop for pa in (or poids (distribution-stationnaire p))
         for a from 0
         sum (* pa (entropie (ligne-matrice p a)))))
 
-(defun taux-information-predictive (p)
+(defun taux-information-predictive (p &optional poids)
   "PIR = H(P^2) - H(P) (Abdallah & Plumbley 2009) : l'information que le
 present apporte sur l'avenir, connaissant le passe. Nul pour une suite
-deterministe ou sans memoire, maximal entre les deux."
-  (- (taux-entropie (multiply-two-matrices p p)) (taux-entropie p)))
+deterministe ou sans memoire, maximal entre les deux. POIDS : comme pour
+TAUX-ENTROPIE, par defaut la distribution stationnaire de P, pour les deux
+termes (celle de P^2 differe quand P est periodique)."
+  (let ((w (or poids (distribution-stationnaire p))))
+    (- (taux-entropie (multiply-two-matrices p p) w) (taux-entropie p w))))
 
 (defun coder-sequence (sequence &key (test #'equal))
   "SEQUENCE (elements quelconques : symboles, listes, motifs...) codee en
@@ -1285,14 +1300,33 @@ codes et l'alphabet (la liste des elements distincts)."
     (loop for x in alphabet for k from 0 do (setf (gethash x h) k))
     (values (mapcar (lambda (x) (gethash x h)) sequence) alphabet)))
 
+(defun completer-lignes-non-observees (p comptes codes)
+  "P, ses lignes jamais observees dans COMPTES (un etat jamais suivi de rien,
+comme un symbole vu seulement a la fin) remplacees par la frequence des
+symboles dans CODES : la suite repart. Sans cela, une telle ligne est uniforme,
+et depend de la taille de l'alphabet."
+  (let* ((n (array-dimension p 0))
+         (freq (normaliser-comptes (loop for a below n collect (count a codes)))))
+    (dotimes (a n p)
+      (when (zerop (reduce #'+ (ligne-matrice comptes a)))
+        (loop for f in freq for b from 0 do (setf (aref p a b) f))))))
+
 (defun information-sequence (sequence &key (alpha 0) taille)
-  "Taux d'entropie et taux d'information predictive (PIR) du modele de Markov
+  "Taux d'entropie et taux d'information predictive (PIR) du modele de Markov P
 estime sur toute SEQUENCE (elements quelconques, codes par CODER-SEQUENCE ;
-TAILLE : nombre d'etats, par defaut celui de l'alphabet). Rend (values H PIR)."
+TAILLE : nombre d'etats, par defaut celui de l'alphabet). Rend (values H PIR).
+H pese chaque etat par la frequence de ses transitions sortantes (POIDS-ETATS) :
+c'est l'entropie conditionnelle de la suite. Le PIR les pese par la distribution
+stationnaire de P, comme Abdallah & Plumbley, ce qui le rend >= 0 ; les lignes
+de P jamais observees sont d'abord completees (COMPLETER-LIGNES-NON-OBSERVEES).
+Memes valeurs que MARKOV-INFORMATION de refrains, en nats."
   (let* ((codes (coder-sequence sequence))
          (n (or taille (1+ (reduce #'max codes))))
-         (p (probabilites-transition (transition-matrix codes n) alpha)))
-    (values (taux-entropie p) (taux-information-predictive p))))
+         (comptes (transition-matrix codes n))
+         (p (probabilites-transition comptes alpha))
+         (q (completer-lignes-non-observees (probabilites-transition comptes alpha) comptes codes)))
+    (values (taux-entropie p (poids-etats comptes))
+            (max 0 (taux-information-predictive q)))))
 
 ;;; OBSERVER : le modele appris en ecoutant, evenement par evenement --
 ;;; utilisable en temps reel (un evenement a la fois). La classe ANN

@@ -377,7 +377,11 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `voisins` (neighborhood lookup), `gaussian-hat` (Mexican-hat-style learning rate falloff).
 - Information dynamics (Abdallah & Plumbley 2009, Dec. 2026; doc/dynamique-information.md): `normaliser-comptes`,
   `entropie` (nats), `probabilites-transition` (on `transition-matrix` counts), `distribution-stationnaire`,
-  `taux-entropie`, `taux-information-predictive` (PIR = H(P^2) - H(P), via `multiply-two-matrices`), `coder-sequence`
+  `taux-entropie`, `taux-information-predictive` (PIR = H(P^2) - H(P), via `multiply-two-matrices`, both terms
+  weighted by P's stationary distribution, computed on the lazy chain (P+I)/2 so it converges for periodic P),
+  `poids-etats`/`completer-lignes-non-observees` (`information-sequence`: H weighted by observed transition
+  frequencies = empirical conditional entropy; PIR stationary-weighted, >= 0, unobserved rows = symbol frequencies;
+  same values as refrains' `markov-information`/`entropy :mode :pir`/`information-dynamics`, in nats), `coder-sequence`
   (any elements -> 0..N-1, via `inventaire-h`), `information-sequence`, the incremental struct `observer`
   (`make-observer`, `ecouter` -> surprise, uncertainty, predictive information, with `alpha` smoothing and `oubli`
   forgetting), `dynamique-information`, `surprise-prediction`. Pure: the per-class side is in `read-write.lisp`,

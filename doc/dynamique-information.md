@@ -50,6 +50,24 @@ proportion du temps passée en a à long terme (`distribution-stationnaire`). «
 d'avant, à quel point suis-je incertain du suivant ? » : c'est l'entropie conditionnelle H(X_t | X_{t−1}) en régime
 établi. Dans le code, `taux-entropie` appelle `entropie` sur chaque ligne de P et en fait la moyenne pondérée par π.
 
+**Les poids, pour une suite observée** (`information-sequence`, décembre 2026). Sur une suite finie, deux pondérations
+se présentent, et chacune a un défaut si on l'emploie partout :
+
+- pour le **taux d'entropie**, chaque état est pesé par la **fréquence de ses transitions observées** (`poids-etats`).
+  Le résultat est exactement l'entropie conditionnelle empirique de la suite, H(paires) − H(premiers éléments), la
+  même que le mode `conditional` d'`entropy` dans refrains. Avec la distribution stationnaire, un symbole vu seulement
+  à la fin (sa ligne de P n'est pas observée) faisait monter le taux : 0,198 bit au lieu de 0,143 pour `abab…abc` ;
+- pour le **PIR**, les poids restent la **distribution stationnaire** de P, comme chez Abdallah & Plumbley, pour les
+  deux termes H(P²) et H(P) : c'est ce qui garantit un PIR positif ou nul. Les fréquences observées donnent des PIR
+  négatifs sur des suites courtes (−0,09 bit pour `abac abac abac`). La ligne d'un symbole jamais suivi de rien est
+  d'abord remplacée par la fréquence des symboles, comme si la suite repartait (`completer-lignes-non-observees`) ;
+  remplie uniformément, elle dépendrait de la taille de l'alphabet.
+
+`distribution-stationnaire` itère la chaîne « paresseuse » (P + I)/2, qui a la même distribution stationnaire que P.
+L'itération de P elle-même oscille quand P est périodique (a → b ou c → a), et le PIR d'un cycle comme `abac abac`
+valait alors 0,167 nat au lieu de 0. Avant décembre 2026, `taux-information-predictive` prenait de plus pour H(P²) la
+distribution stationnaire de P² et non celle de P, qui diffère pour une chaîne périodique.
+
 **Exemple** : le cycle 0 1 2 3 0 1 2 3…
 
 - l'**entropie des symboles** est maximale : chacun apparaît un quart du temps, `(entropie '(.25 .25 .25 .25))` ≈
@@ -92,8 +110,14 @@ transition), `multiply-two-matrices` (P²) et `inventaire-h` (coder une suite qu
 Les éléments d'une suite peuvent être quelconques (symboles, nombres, listes, motifs) : `coder-sequence` les numérote
 dans l'ordre de première apparition. `alpha` lisse les probabilités (au début, tout est possible) ; `oubli` (< 1)
 fait décroître les comptes anciens, pour un auditeur qui s'adapte aux changements. Également disponibles :
-`normaliser-comptes`, `entropie`, `probabilites-transition`, `distribution-stationnaire`, `taux-entropie`,
-`taux-information-predictive`.
+`normaliser-comptes`, `entropie`, `probabilites-transition`, `distribution-stationnaire`, `poids-etats`,
+`completer-lignes-non-observees`, `taux-entropie`, `taux-information-predictive`.
+
+**Les mêmes calculs dans refrains.** La bibliothèque [refrains](https://github.com/FredVoisin/refrains), qui analyse
+des suites de symboles, a les mêmes fonctions depuis décembre 2026, en bits : `information-dynamics` (une valeur par
+événement, comme `dynamique-information`) et le mode `pir` d'`entropy`. Elles donnent les mêmes valeurs que neuromuse
+(vérifié à 10⁻⁶ bit près sur des cycles, des bruits, des cycles bruités et l'exemple d'Aralla). Le système `neuromuse`
+garde les siennes pour se charger seul ; le code qui dépend déjà de refrains peut appeler les fonctions de refrains.
 
 **Vérifié** (tests) : un cycle a une entropie et un PIR nuls ; un bruit blanc a une entropie maximale et un PIR
 presque nul ; un cycle plus ou moins bruité a un PIR maximal entre les deux (0,23 très bruité, 0,29 à mi-chemin,
