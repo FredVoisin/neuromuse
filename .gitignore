@@ -30,3 +30,6 @@ examples/labouche.txt
 examples/labouche128.csv
 examples/labouche16k.csv
 examples/labouche_vecteurs.lisp
+
+# carte labouche-som entrainee (SAVE, ~0,9 Mo) : refaite par TRAIN-LABOUCHE-SOM, voir examples/labouche_som.lisp
+examples/labouche_som_entraine.lisp
