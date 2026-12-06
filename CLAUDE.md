@@ -33,7 +33,7 @@ this order: `neuromuse` (package definition), `neuromuse-main` (core classes/gen
 Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra, SOM topology math —
 depends on `make-listarray` from `misc`, hence loading after it), `mlp`, `perceptron`, `hopfield`,
 `auto-assoc`, `som`, `rosom`, `read-write`, `udp` (the actual `.asd` also has
-`utils`, `transformer`, `midi`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
+`utils`, `transformer`, `midi`, `observateur`, `agent`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
 (numerical/matrix code vs. generic utilities), with the duplicate `make-new-symbol` definition (also in
@@ -190,6 +190,19 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   output in `outputs` and the last one in `output`; `push-input` slides a window of `window` frames for real-time use
   (UDP/OSC servers, see below); `generate`, `save`, `write-dot` (also of the attention, `transformer-attention-dot-
   source`).
+- `agent` (`src/agent.lisp`, subclass of `ANN`, Dec. 2026) — an ANN that embeds other ANNs and propagates its
+  settings to them. `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
+  agent, e.g. `(chaine 0 melange 1 rmlp)` (a bare ANN given in `:reseaux` gets `(i)`, its rank). `propagation` holds
+  one rule per setting (`*propagation-defaut*`: `temp`, `net-temp`, `verbose` go down as is, `superdaemon` only when
+  nil, `learn-fact` not at all): nil, t, `:arret`, `(:cible motif :facteur x :valeur f)` or a function. Propagation is
+  an `:after` method on `(setf temp)`, `(setf net-temp)`, `(setf learn-fact)`, `(setf verbose)`, `(setf superdaemon)`,
+  `(setf latence)` (macro `propager-reglage` for more), so a REPL `setf` and an OSC `/neuromuse/control net-temp 0.05`
+  (`osc-control` goes through the same generic) both propagate; an embedded `agent` propagates in turn. Motifs
+  (`chemin-correspond-p`, `reseaux-de`): t, a rank, a symbol contained in the path, a string (OSC; compared by name),
+  a path prefix list, `(:et ...)`/`(:ou ...)`/`(:non m)`, a function. `regler-reseaux agent motif slot valeur` sets one
+  slot on the matching networks, bypassing the rules (OSC: `/neuromuse/control regler-reseaux "rmlp" "temp" 0.1`).
+  `propager-tout` re-pushes the current values. The rule accessor is `regle-propagation`, not `regle` (that name is
+  `perceptron`'s `regle` slot). Builds nothing itself: the paths come from whoever builds the agent.
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
