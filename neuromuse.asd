@@ -47,6 +47,19 @@ file (primary system neuromuse) and finds it even in a fresh image.
                 ((:file "gui"))))
   :description "Ltk visualisation of an MLP's synaptic weights and error curve.")
 
+#|
+Optional fidelity measures for bird songs played by an agent (src/fidelite.lisp),
+built on refrains (https://github.com/FredVoisin/refrains, GPL-3.0, depends only
+on uiop), kept out of the core system like neuromuse/gui.
+  (asdf:load-system "neuromuse/fidelite")
+|#
+(defsystem "neuromuse/fidelite"
+  :depends-on (:neuromuse :refrains)
+  :components ((:module "src"
+                :components
+                ((:file "fidelite"))))
+  :description "Fidelity of a played song to a learned one, via refrains transcriptions.")
+
 (defsystem "neuromuse-test"
   :depends-on (:neuromuse :prove)
   :components ((:module "tests"
