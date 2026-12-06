@@ -66,13 +66,16 @@ d'autre qu'INSTANCE : NOM lui-meme s'il est libre, sinon NOM-2, NOM-3..."
 
 (defun renommer (ann nom)
   "Donne a ANN le nom NOM, symbole de :NEUROMUSE (NOM-2... s'il est pris), lie
-a ANN ; l'ancien nom est delie s'il designait ANN. Rend le nouveau nom."
+a ANN ; l'ancien nom est delie s'il designait ANN. Si ANN est un AGENT, ses
+reseaux sont renommes d'apres ce nouveau nom (NOMMER-RESEAUX). Rend le nouveau
+nom."
   (let ((ancien (name ann)))
     (when (and ancien (symbolp ancien) (boundp ancien) (eq (symbol-value ancien) ann))
       (makunbound ancien))
     (let ((sym (symbole-neuromuse nom ann)))
       (setf (slot-value ann 'name) sym
             (symbol-value sym) ann)
+      (when (typep ann 'agent) (nommer-reseaux ann))
       sym)))
 
 (defun nom-chemin (chemin)
@@ -81,16 +84,14 @@ a ANN ; l'ancien nom est delie s'il designait ANN. Rend le nouveau nom."
 
 (defun nommer-reseaux (agent)
   "Chaque reseau d'AGENT recoit le nom AGENT=CHEMIN (dans :NEUROMUSE) ; un agent
-embarque renomme a son tour les siens. Rend AGENT."
+embarque renomme a son tour les siens (par RENOMMER). Rend AGENT."
   (loop for (chemin . reseau) in (reseaux agent)
-        do (renommer reseau (format nil "~A=~A" (name agent) (nom-chemin chemin)))
-           (when (typep reseau 'agent) (nommer-reseaux reseau)))
+        do (renommer reseau (format nil "~A=~A" (name agent) (nom-chemin chemin))))
   agent)
 
 (defmethod initialize-instance :after ((self agent) &key name)
   (setf (slot-value self 'reseaux) (normaliser-reseaux (slot-value self 'reseaux)))
-  (renommer self (or name 'agent))
-  (nommer-reseaux self))
+  (renommer self (or name 'agent)))
 
 (defmethod (setf reseaux) :around (valeur (self agent))
   (prog1 (call-next-method (normaliser-reseaux valeur) self)

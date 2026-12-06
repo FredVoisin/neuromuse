@@ -207,7 +207,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   (`symbole-neuromuse`: NAME if free, else NAME-2, NAME-3...); without `:name` an agent is `AGENT`. Each embedded
   network is renamed `<agent>=<path>`, path elements joined by `-`, e.g. `SOLISTE=HORLOGE-CHAINE-0-MLP`
   (`nommer-reseaux`, also run by `(setf reseaux)`; recursive through embedded agents). `renommer ann nom` renames
-  and unbinds the old name if it designated that instance.
+  and unbinds the old name if it designated that instance; renaming an agent renames its networks too.
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
