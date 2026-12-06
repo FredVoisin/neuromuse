@@ -268,7 +268,7 @@ reseaux selon (REGLE-PROPAGATION agent 'SLOT), que le SETF vienne du REPL ou de 
   "SLOT := VALEUR sur les reseaux d'AGENT qui correspondent a MOTIF, sans passer
 par les regles. En OSC : /neuromuse/control regler-reseaux \"chef\" \"temp\" 0.1
 (MOTIF et SLOT en chaines). Rend AGENT."
-  (let ((slot (if (stringp slot) (find-symbol (string-upcase slot) :neuromuse) slot)))
+  (let ((slot (if (stringp slot) (symbole-osc slot) slot)))
     (unless (and slot (fboundp (list 'setf slot)))
       (error "Pas d'accesseur SETF ~S." slot))
     (dolist (r (reseaux-de agent motif))

@@ -29,8 +29,10 @@
 ;;; Codage / decodage des paquets (portable, sans sockets)
 
 (defun osc-string-bytes (string)
-  "STRING en octets, suivi de 1 a 4 octets nuls (longueur multiple de 4)."
-  (let ((bytes (map 'list #'char-code string)))
+  "STRING en octets (UTF-8 sous SBCL, comme Pd), suivi de 1 a 4 octets nuls
+(longueur multiple de 4)."
+  (let ((bytes #+sbcl (coerce (sb-ext:string-to-octets string :external-format :utf-8) 'list)
+               #-sbcl (map 'list #'char-code string)))
     (append bytes (make-list (- 4 (mod (length bytes) 4)) :initial-element 0))))
 
 (defun osc-int32-bytes (n)
@@ -87,7 +89,10 @@ BUFFER peut aussi etre une chaine (un caractere par octet)."
         (pos 0))
     (labels ((read-string ()
                (let* ((end (position 0 buffer :start pos :end length))
-                      (s (map 'string #'code-char (subseq buffer pos end))))
+                      (s #+sbcl (sb-ext:octets-to-string
+                                 (coerce (subseq buffer pos end) '(vector (unsigned-byte 8)))
+                                 :external-format :utf-8)
+                         #-sbcl (map 'string #'code-char (subseq buffer pos end))))
                  (setf pos (* 4 (ceiling (1+ end) 4)))
                  s))
              (read-int32 ()
@@ -253,6 +258,18 @@ numeriques de chaque message recu deviennent l'entree du reseau"))
 ;; la fois le reglage continu d'un parametre et le declenchement ponctuel
 ;; d'une action, selon ce que le nom designe.
 
+(defun nom-sans-accents (nom)
+  "NOM (chaine) sans ses accents : les noms OSC designent des symboles Lisp en
+ASCII, \"état-réseaux\" comme \"etat-reseaux\" -> ETAT-RESEAUX."
+  #+sbcl (remove-if (lambda (c) (eq (sb-unicode:general-category c) :mn))
+                    (sb-unicode:normalize-string nom :nfd))
+  #-sbcl nom)
+
+(defun symbole-osc (nom)
+  "Le symbole de :NEUROMUSE que designe le nom OSC NOM (casse et accents
+ignores), ou NIL."
+  (find-symbol (string-upcase (nom-sans-accents (string nom))) :neuromuse))
+
 (defun osc-control (ann message)
   "Applique a ANN le message de controle MESSAGE (voir ci-dessus) : regle un
 parametre (SETF sur un accesseur) ou declenche une action (appel direct
@@ -262,7 +279,7 @@ l'adresse."
              "Si NAME nomme, dans :NEUROMUSE, un accesseur SETF-able, regle ce
 slot de ANN avec (first args) ; sinon, si NAME nomme une fonction ordinaire,
 l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
-             (let ((symbol (find-symbol (string-upcase name) :neuromuse)))
+             (let ((symbol (symbole-osc name)))
                (cond
                  ((and symbol (fboundp (list 'setf symbol)))
                   (funcall (fdefinition (list 'setf symbol)) (first args) ann)
@@ -282,11 +299,12 @@ l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
             ((not (apply-named name (rest args)))
              (warn "OSC control : pas d'accesseur ni de fonction ~S" name))))))))
 
-;;; Interroger : un reglage (ou toute valeur qu'une fonction a un argument
-;;; rend d'un reseau ou d'un agent) est renvoye a qui l'a demande, en OSC.
-;;;   /neuromuse/control interroger temp net-temp      -> une reponse par nom
-;;;   /neuromuse/control interroger                    -> la liste des reglages
-;;;   /neuromuse/control interroger-reseaux rmlp temp  -> agent : un par reseau
+;;; Etat : un reglage (ou toute valeur qu'une fonction a un argument rend
+;;; d'un reseau ou d'un agent) est renvoye a qui l'a demande, en OSC. Les noms
+;;; OSC ignorent les accents : etat ou état, etat-reseaux ou état-réseaux.
+;;;   /neuromuse/control état temp net-temp           -> une reponse par nom
+;;;   /neuromuse/control état                         -> la liste des reglages
+;;;   /neuromuse/control état-réseaux rmlp temp       -> agent : un par reseau
 ;;; Reponses, a l'adresse IP de l'expediteur, port *OSC-PORT-REPONSE* (ou le
 ;;; nombre donne parmi les arguments) :
 ;;;   /neuromuse/valeur <nom> <reglage> <valeurs...>
@@ -300,7 +318,7 @@ l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
   "(ADRESSE PORT) de l'expediteur du message de controle en cours (lie par
 OSC-CONTROL-SERVER), NIL hors serveur.")
 
-(defparameter *osc-port-reponse* 9013 "Port ou INTERROGER envoie ses reponses.")
+(defparameter *osc-port-reponse* 9013 "Port ou ETAT envoie ses reponses.")
 (defparameter *osc-max-valeurs* 4000 "Nombre maximal de valeurs d'une reponse (un paquet UDP).")
 
 (defun osc-atome (x)
@@ -360,12 +378,12 @@ sur PORT (ou *OSC-PORT-REPONSE*)."
 
 (defun valeur-reglage (cible nom)
   "La valeur du reglage NOM (chaine ou symbole) de CIBLE : (NOM CIBLE)."
-  (let ((sym (if (symbolp nom) nom (find-symbol (string-upcase nom) :neuromuse))))
+  (let ((sym (if (symbolp nom) nom (symbole-osc nom))))
     (unless (and sym (fboundp sym) (not (macro-function sym)) (not (special-operator-p sym)))
       (error "pas de fonction ~A" nom))
     (funcall sym cible)))
 
-(defun interroger (cible &rest args)
+(defun etat (cible &rest args)
   "Repond en OSC a l'expediteur : pour chaque nom de ARGS (chaines), la valeur
 du reglage de CIBLE (/neuromuse/valeur nom reglage valeurs...) ; sans nom, la
 liste des reglages (/neuromuse/reglages nom ...). Un nombre parmi ARGS est le
@@ -388,11 +406,11 @@ port de reponse. Rend CIBLE."
                               port)))))))
   cible)
 
-(defun interroger-reseaux (agent motif &rest args)
-  "Comme INTERROGER, pour chacun des reseaux d'AGENT qui correspondent a MOTIF
+(defun etat-reseaux (agent motif &rest args)
+  "Comme ETAT, pour chacun des reseaux d'AGENT qui correspondent a MOTIF
 (REGLER-RESEAUX, agent.lisp) : chaque reponse porte le nom du reseau."
   (dolist (r (reseaux-de agent motif))
-    (apply #'interroger r args))
+    (apply #'etat r args))
   agent)
 
 #+sbcl (defgeneric osc-control-server (ann port lenght)
@@ -401,7 +419,7 @@ port de reponse. Rend CIBLE."
 #+sbcl (defmethod osc-control-server ((ann t) (port number) (lenght number))
 	 ;; tout ANN, et tout AGENT (agent.lisp) : il suffit des accesseurs
 	 ;; SUPERDAEMON et VERBOSE ; l'expediteur de chaque message est lie a
-	 ;; *OSC-EXPEDITEUR*, pour que INTERROGER lui reponde
+	 ;; *OSC-EXPEDITEUR*, pour que ETAT lui reponde
 	 (warn-unless-superdaemon ann)
 	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
 	   (unwind-protect

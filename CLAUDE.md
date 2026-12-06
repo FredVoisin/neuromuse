@@ -214,13 +214,15 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   (`nommer-reseaux`, also run by `(setf reseaux)`; recursive through embedded agents). `renommer ann nom` renames
   and unbinds the old name if it designated that instance; renaming an agent renames its networks too.
   Querying over OSC (`osc.lisp`): `osc-control-server` binds `*osc-expediteur*` (sender address and port) around
-  each message; `interroger target names...` (via `/neuromuse/control interroger temp net-temp`) replies to the
-  sender's IP on `*osc-port-reponse*` (9013, or a number among the arguments) with `/neuromuse/valeur <name>
-  <setting> <values...>`, `/neuromuse/reglages <name> <readers...>` when no name is given (readers of the class,
-  via `sb-mop`), `/neuromuse/erreur <name> <setting> <message>`; `interroger-reseaux agent motif names...` once
-  per matching network. Encoding (`osc-valeurs`): numbers as is, t -> 1, nil -> 0, number trees flattened, other
-  lists one string per element, at most `*osc-max-valeurs*`. `examples/pd/neuromuseOSC-CTL.pd` is the control
-  panel (settings, play controls, queries, replies on 9013).
+  each message; `etat target names...` (OSC `/neuromuse/control état temp net-temp`) replies to the sender's IP on
+  `*osc-port-reponse*` (9013, or a number among the arguments) with `/neuromuse/valeur <name> <setting>
+  <values...>`, `/neuromuse/reglages <name> <readers...>` when no name is given (readers of the class, via
+  `sb-mop`), `/neuromuse/erreur <name> <setting> <message>`; `etat-reseaux agent motif names...` (OSC
+  `état-réseaux`) once per matching network. Encoding (`osc-valeurs`): numbers as is, t -> 1, nil -> 0, number
+  trees flattened, other lists one string per element, at most `*osc-max-valeurs*`. OSC names are
+  accent- and case-insensitive (`symbole-osc`, `nom-sans-accents`: "état-réseaux" -> `ETAT-RESEAUX`), and OSC
+  strings are UTF-8 under SBCL (as Pd sends them). `examples/pd/neuromuseOSC-CTL.pd` is the control panel
+  (settings, play controls, `état` queries, replies on 9013).
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
