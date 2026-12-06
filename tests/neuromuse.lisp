@@ -522,4 +522,45 @@
       (is (name m1) (intern "AGENT-2=SOUS-AGENT=CHEF-CHAINE-0-MLP" :neuromuse)
           "agent : les reseaux d'un agent embarque sont renommes a travers lui"))))
 
+(defun recevoir-osc-test (s)
+  "Les messages OSC deja arrives sur la socket S (non bloquante)."
+  (loop for (buf len) = (multiple-value-list
+                         (ignore-errors (sb-bsd-sockets:socket-receive s nil 65536 :element-type '(unsigned-byte 8))))
+        while (and buf len (plusp len))
+        collect (osc-decode buf len)))
+
+(subtest "agent : classe independante de ANN, modes, interroger en OSC"
+  (let* ((m (make-instance 'mlp :in-size 2 :out-size 1 :hidden-size '(3) :net (init-mlp-net 2 1 3)))
+         (a (make-agent :name 'interroge :reseaux (list (cons '(chef rmlp) m)))))
+    (ok (and (typep a 'agent) (not (typep a 'ann))) "agent : ne descend pas de ANN")
+    (is (mode-agent a) nil "agent : MAKE-AGENT sans mode, un AGENT simple")
+    (ok (handler-case (progn (make-agent :mode :inconnu) nil) (error () t)) "agent : mode inconnu, erreur")
+    (defclass agent-essai (agent) ((pas-essai :initform 3 :accessor pas-essai)))
+    (definir-mode-agent :essai 'agent-essai)
+    (let ((e (make-agent :mode :essai :name 'essai)))
+      (ok (and (typep e 'agent-essai) (eq (mode-agent e) :essai)) "agent : MAKE-AGENT :MODE choisit la sous-classe")
+      (setf *modes-agent* (remove :essai *modes-agent* :key #'car))
+      (setf (temp a) .25)
+      (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
+        (unwind-protect
+             (progn
+               (sb-bsd-sockets:socket-bind s #(127 0 0 1) 9113)
+               (setf (sb-bsd-sockets:non-blocking-mode s) t)
+               (let ((*osc-expediteur* (list #(127 0 0 1) 50000)))
+                 (osc-control a (list "/neuromuse/control" "interroger" "temp" "superdaemon" "chemins" 9113.0))
+                 (osc-control a (list "/neuromuse/control/interroger" "inexistant" 9113.0))
+                 (osc-control a (list "/neuromuse/control" "interroger-reseaux" "rmlp" "in-size" 9113.0))
+                 (interroger e 9113))
+               (sleep .1)
+               (let ((r (recevoir-osc-test s)))
+                 (is (first r) '("/neuromuse/valeur" "INTERROGE" "temp" 0.25) "interroger : un reglage, a l'expediteur")
+                 (is (second r) '("/neuromuse/valeur" "INTERROGE" "superdaemon" 0) "interroger : NIL -> 0")
+                 (is (third r) '("/neuromuse/valeur" "INTERROGE" "chemins" "(CHEF RMLP)") "interroger : une liste, en chaines")
+                 (is (subseq (fourth r) 0 3) '("/neuromuse/erreur" "INTERROGE" "inexistant") "interroger : nom inconnu, /erreur")
+                 (is (fifth r) '("/neuromuse/valeur" "INTERROGE=CHEF-RMLP" "in-size" 2) "interroger-reseaux : un par reseau vise")
+                 (ok (and (equal (subseq (sixth r) 0 2) '("/neuromuse/reglages" "ESSAI"))
+                          (member "pas-essai" (sixth r) :test #'equal) (member "temp" (sixth r) :test #'equal))
+                     "interroger sans nom : la liste des reglages de la classe")))
+          (sb-bsd-sockets:socket-close s))))))
+
 (finalize)

@@ -1,7 +1,17 @@
 ;;;; agent.lisp
 ;;;;
-;;;; La classe AGENT : un ANN qui en embarque d'autres et leur propage ses
-;;;; reglages (temp, net-temp, verbose, superdaemon...). Chaque reseau
+;;;; La classe AGENT : elle embarque des ANN et leur propage ses reglages
+;;;; (temp, net-temp, verbose, superdaemon...). Elle ne descend pas de ANN :
+;;;; elle en reprend seulement les champs utiles, sous les memes accesseurs
+;;;; (TEMP, NET-TEMP, LEARN-FACT, VERBOSE, SUPERDAEMON, DAEMONS, LATENCE, INPUT,
+;;;; OUTPUT, HISTORY, NAME), de sorte que les serveurs OSC (osc.lisp) et les
+;;;; reglages a distance marchent sur un agent comme sur un reseau.
+;;;;
+;;;; Une seule classe, plusieurs modes : MAKE-AGENT choisit la sous-classe
+;;;; d'apres :MODE (une trame a la fois, un geste a la fois, ...), chaque
+;;;; mode etant enregistre par DEFINIR-MODE-AGENT la ou il est defini.
+;;;;
+;;;; Chaque reseau
 ;;;; embarque porte un CHEMIN, une liste qui dit d'ou il vient dans l'agent,
 ;;;; p. ex. (CHAINE 0 MELANGE 1 RMLP) : on peut ainsi viser une partie de
 ;;;; l'agent (le chef, les rmlp, ce qui est sous une horloge).
@@ -37,12 +47,55 @@
  une fonction (F valeur chemin reseau agent) -> la valeur a donner, ou :SAUTER.
 LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
 
-(defclass agent (ann)
-  ((reseaux :initarg :reseaux :initform '() :accessor reseaux
+(defclass agent ()
+  (;; les champs de ANN dont un agent a besoin, memes accesseurs (memes
+   ;; fonctions generiques) : reglages, serveurs, entree et sortie
+   (name :initform nil :initarg :name :accessor name)
+   (input :initform nil :initarg :input :accessor input)
+   (output :initform nil :initarg :output :accessor output)
+   (temp :initform 0.0 :initarg :temp :accessor temp)
+   (net-temp :initform 0.0 :initarg :net-temp :accessor net-temp)
+   (learn-fact :initform 0.0 :initarg :learn-fact :accessor learn-fact)
+   (verbose :initform nil :initarg :verbose :accessor verbose)
+   (superdaemon :initform nil :initarg :superdaemon :accessor superdaemon)
+   (daemons :initform '() :initarg :daemons :accessor daemons)
+   (latence :initform nil :initarg :latence :accessor latence)
+   (history :initform '() :initarg :history :accessor history)
+   ;; propres a l'agent
+   (reseaux :initarg :reseaux :initform '() :accessor reseaux
             :documentation "Les reseaux embarques : une liste de (CHEMIN . ANN).")
    (propagation :initarg :propagation :initform (copy-alist *propagation-defaut*) :accessor propagation
                 :documentation "Les regles de propagation, (SLOT . REGLE) : voir *PROPAGATION-DEFAUT*."))
-  (:documentation "Un ANN qui embarque d'autres ANN et leur propage ses reglages."))
+  (:documentation "Un agent : des ANN embarques, a qui il propage ses reglages. Ne
+descend pas de ANN, mais en a les accesseurs utiles. Ses sous-classes sont ses
+modes (MAKE-AGENT :MODE ...)."))
+
+;;; Les modes : une sous-classe d'AGENT par facon de jouer, choisie par
+;;; MAKE-AGENT. Un mode est enregistre la ou sa classe est definie.
+
+(defvar *modes-agent* '()
+  "Les modes d'agent connus, (MODE . CLASSE) : voir DEFINIR-MODE-AGENT.")
+
+(defun definir-mode-agent (mode classe)
+  "Enregistre CLASSE (une sous-classe d'AGENT) comme le mode MODE (un mot-cle)."
+  (setf *modes-agent* (cons (cons mode classe) (remove mode *modes-agent* :key #'car)))
+  mode)
+
+(defun classe-mode-agent (mode)
+  (cond ((null mode) 'agent)
+        ((cdr (assoc mode *modes-agent*)))
+        (t (error "Mode d'agent inconnu : ~S. Modes connus : ~S." mode (mapcar #'car *modes-agent*)))))
+
+(defun make-agent (&rest initargs &key mode &allow-other-keys)
+  "Un agent du mode MODE (:TRAME, :GESTE... selon les modes enregistres ; NIL :
+un AGENT simple), construit avec les autres INITARGS."
+  (let ((initargs (copy-list initargs)))
+    (remf initargs :mode)
+    (apply #'make-instance (classe-mode-agent mode) initargs)))
+
+(defun mode-agent (agent)
+  "Le mode d'AGENT (NIL pour un AGENT simple)."
+  (car (rassoc (class-name (class-of agent)) *modes-agent*)))
 
 (defun normaliser-reseaux (reseaux)
   "RESEAUX en liste de (CHEMIN . ANN) : un ANN seul recoit le chemin (I), I
@@ -98,8 +151,8 @@ embarque renomme a son tour les siens (par RENOMMER). Rend AGENT."
     (nommer-reseaux self)))
 
 (defmethod print-object ((self agent) stream)
-  (let ((n (length (reseaux self))))
-    (format stream "<~S, ~D reseau~A>" (name self) n (if (= n 1) "" "x")))
+  (let ((n (length (reseaux self))) (mode (mode-agent self)))
+    (format stream "<~S~@[ ~S~], ~D reseau~A>" (name self) mode n (if (= n 1) "" "x")))
   (values))
 
 ;;; ------------------------------------------------------------------

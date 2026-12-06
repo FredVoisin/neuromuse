@@ -190,8 +190,13 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   output in `outputs` and the last one in `output`; `push-input` slides a window of `window` frames for real-time use
   (UDP/OSC servers, see below); `generate`, `save`, `write-dot` (also of the attention, `transformer-attention-dot-
   source`).
-- `agent` (`src/agent.lisp`, subclass of `ANN`, Dec. 2026) — an ANN that embeds other ANNs and propagates its
-  settings to them. `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
+- `agent` (`src/agent.lisp`, Dec. 2026) — **not** a subclass of `ANN`: a standalone class that embeds ANNs and
+  propagates its settings to them. It re-declares the ANN slots it needs under the same accessors (`name`, `input`,
+  `output`, `temp`, `net-temp`, `learn-fact`, `verbose`, `superdaemon`, `daemons`, `latence`, `history`), so the same
+  generic functions, `osc-control` and the OSC control server (`osc-control-server` is now specialized on `t`) work
+  on agents and networks alike. One class, several modes: `make-agent :mode m ...` picks the subclass registered
+  with `definir-mode-agent` (`*modes-agent*`; no mode = a plain `agent`), `mode-agent` returns it; modes live
+  where their class is defined (none in this repository). `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
   agent, e.g. `(chaine 0 melange 1 rmlp)` (a bare ANN given in `:reseaux` gets `(i)`, its rank). `propagation` holds
   one rule per setting (`*propagation-defaut*`: `temp`, `net-temp`, `verbose` go down as is, `superdaemon` only when
   nil, `learn-fact` not at all): nil, t, `:arret`, `(:cible motif :facteur x :valeur f)` or a function. Propagation is
@@ -208,6 +213,14 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   network is renamed `<agent>=<path>`, path elements joined by `-`, e.g. `SOLISTE=HORLOGE-CHAINE-0-MLP`
   (`nommer-reseaux`, also run by `(setf reseaux)`; recursive through embedded agents). `renommer ann nom` renames
   and unbinds the old name if it designated that instance; renaming an agent renames its networks too.
+  Querying over OSC (`osc.lisp`): `osc-control-server` binds `*osc-expediteur*` (sender address and port) around
+  each message; `interroger target names...` (via `/neuromuse/control interroger temp net-temp`) replies to the
+  sender's IP on `*osc-port-reponse*` (9013, or a number among the arguments) with `/neuromuse/valeur <name>
+  <setting> <values...>`, `/neuromuse/reglages <name> <readers...>` when no name is given (readers of the class,
+  via `sb-mop`), `/neuromuse/erreur <name> <setting> <message>`; `interroger-reseaux agent motif names...` once
+  per matching network. Encoding (`osc-valeurs`): numbers as is, t -> 1, nil -> 0, number trees flattened, other
+  lists one string per element, at most `*osc-max-valeurs*`. `examples/pd/neuromuseOSC-CTL.pd` is the control
+  panel (settings, play controls, queries, replies on 9013).
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the

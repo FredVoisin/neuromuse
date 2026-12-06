@@ -282,10 +282,126 @@ l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
             ((not (apply-named name (rest args)))
              (warn "OSC control : pas d'accesseur ni de fonction ~S" name))))))))
 
+;;; Interroger : un reglage (ou toute valeur qu'une fonction a un argument
+;;; rend d'un reseau ou d'un agent) est renvoye a qui l'a demande, en OSC.
+;;;   /neuromuse/control interroger temp net-temp      -> une reponse par nom
+;;;   /neuromuse/control interroger                    -> la liste des reglages
+;;;   /neuromuse/control interroger-reseaux rmlp temp  -> agent : un par reseau
+;;; Reponses, a l'adresse IP de l'expediteur, port *OSC-PORT-REPONSE* (ou le
+;;; nombre donne parmi les arguments) :
+;;;   /neuromuse/valeur <nom> <reglage> <valeurs...>
+;;;   /neuromuse/reglages <nom> <reglage...>
+;;;   /neuromuse/erreur <nom> <reglage> <message>
+;;; Codage des valeurs : nombres tels quels, T -> 1, NIL -> 0 (comme BOUCLE 0),
+;;; symboles et chaines en chaines, listes de nombres (meme imbriquees)
+;;; aplaties, autres listes un element par chaine, au plus *OSC-MAX-VALEURS*.
+
+(defvar *osc-expediteur* nil
+  "(ADRESSE PORT) de l'expediteur du message de controle en cours (lie par
+OSC-CONTROL-SERVER), NIL hors serveur.")
+
+(defparameter *osc-port-reponse* 9013 "Port ou INTERROGER envoie ses reponses.")
+(defparameter *osc-max-valeurs* 4000 "Nombre maximal de valeurs d'une reponse (un paquet UDP).")
+
+(defun osc-atome (x)
+  (typecase x
+    ((eql t) 1)
+    (null 0)
+    ((signed-byte 32) x)
+    (real (float x 1.0))
+    (string x)
+    (symbol (string-downcase (symbol-name x)))
+    (t (let ((*print-pretty* nil)) (prin1-to-string x)))))
+
+(defun feuilles-nombres-p (x)
+  (typecase x
+    (number t)
+    (cons (and (feuilles-nombres-p (car x)) (or (null (cdr x)) (feuilles-nombres-p (cdr x)))))
+    (vector (every #'feuilles-nombres-p x))
+    (t nil)))
+
+(defun aplatir (x)
+  (typecase x
+    (cons (mapcan #'aplatir x))
+    (string (list x))
+    (vector (mapcan #'aplatir (coerce x 'list)))
+    (t (list x))))
+
+(defun osc-valeurs (v)
+  "La valeur V en arguments OSC (voir plus haut)."
+  (let ((l (cond ((and (or (consp v) (and (vectorp v) (not (stringp v)))) (feuilles-nombres-p v))
+                  (aplatir v))
+                 ((consp v) (copy-list v))
+                 ((and (vectorp v) (not (stringp v))) (coerce v 'list))
+                 (t (list v)))))
+    (mapcar #'osc-atome (subseq l 0 (min (length l) *osc-max-valeurs*)))))
+
+(defun nom-osc (cible)
+  (let ((n (ignore-errors (name cible))))
+    (if (and n (symbolp n)) (symbol-name n) (osc-atome n))))
+
+(defun hote-osc (adresse)
+  (if (vectorp adresse) (format nil "~{~D~^.~}" (coerce adresse 'list)) (or adresse "127.0.0.1")))
+
+(defun repondre-osc (message &optional port)
+  "Envoie MESSAGE a l'expediteur du controle en cours (127.0.0.1 hors serveur),
+sur PORT (ou *OSC-PORT-REPONSE*)."
+  (send-osc message (hote-osc (first *osc-expediteur*)) (round (or port *osc-port-reponse*))))
+
+(defun noms-reglages (cible)
+  "Les accesseurs de lecture de la classe de CIBLE (ses reglages interrogeables)."
+  (let ((noms '()))
+    (dolist (c (sb-mop:class-precedence-list (class-of cible)))
+      (when (typep c 'standard-class)
+        (dolist (d (sb-mop:class-direct-slots c))
+          (dolist (r (sb-mop:slot-definition-readers d))
+            (when (symbolp r) (pushnew r noms))))))
+    (sort noms #'string< :key #'symbol-name)))
+
+(defun valeur-reglage (cible nom)
+  "La valeur du reglage NOM (chaine ou symbole) de CIBLE : (NOM CIBLE)."
+  (let ((sym (if (symbolp nom) nom (find-symbol (string-upcase nom) :neuromuse))))
+    (unless (and sym (fboundp sym) (not (macro-function sym)) (not (special-operator-p sym)))
+      (error "pas de fonction ~A" nom))
+    (funcall sym cible)))
+
+(defun interroger (cible &rest args)
+  "Repond en OSC a l'expediteur : pour chaque nom de ARGS (chaines), la valeur
+du reglage de CIBLE (/neuromuse/valeur nom reglage valeurs...) ; sans nom, la
+liste des reglages (/neuromuse/reglages nom ...). Un nombre parmi ARGS est le
+port de reponse. Rend CIBLE."
+  (let ((port (find-if #'numberp args))
+        (noms (remove-if #'numberp args)))
+    (if (null noms)
+        (repondre-osc (list* "/neuromuse/reglages" (nom-osc cible)
+                             (mapcar #'osc-atome (noms-reglages cible)))
+                      port)
+        (dolist (n noms)
+          (let ((n (if (symbolp n) (string-downcase (symbol-name n)) n)))
+            (handler-case
+                (repondre-osc (list* "/neuromuse/valeur" (nom-osc cible) n
+                                     (osc-valeurs (valeur-reglage cible n)))
+                              port)
+              (error (e)
+                (repondre-osc (list "/neuromuse/erreur" (nom-osc cible) n
+                                    (let ((*print-pretty* nil)) (princ-to-string e)))
+                              port)))))))
+  cible)
+
+(defun interroger-reseaux (agent motif &rest args)
+  "Comme INTERROGER, pour chacun des reseaux d'AGENT qui correspondent a MOTIF
+(REGLER-RESEAUX, agent.lisp) : chaque reponse porte le nom du reseau."
+  (dolist (r (reseaux-de agent motif))
+    (apply #'interroger r args))
+  agent)
+
 #+sbcl (defgeneric osc-control-server (ann port lenght)
 	 (:documentation "control server for neural nets, OSC"))
 
-#+sbcl (defmethod osc-control-server ((ann ann) (port number) (lenght number))
+#+sbcl (defmethod osc-control-server ((ann t) (port number) (lenght number))
+	 ;; tout ANN, et tout AGENT (agent.lisp) : il suffit des accesseurs
+	 ;; SUPERDAEMON et VERBOSE ; l'expediteur de chaque message est lie a
+	 ;; *OSC-EXPEDITEUR*, pour que INTERROGER lui reponde
 	 (warn-unless-superdaemon ann)
 	 (let ((s (make-instance 'sb-bsd-sockets:inet-socket :type :datagram :protocol :udp)))
 	   (unwind-protect
@@ -297,7 +413,8 @@ l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
 			  (let ((message (osc-decode buf len)))
 			    (when (verbose ann)
 			      (format t "Received ~A from ~A:~A~%" message address port))
-			    (osc-control ann message)))))
+			    (let ((*osc-expediteur* (list address port)))
+			      (osc-control ann message))))))
 	     (sb-bsd-sockets:socket-close s))))
 
 #+sbcl (defgeneric osc-output-server (ann ip port &optional address)
