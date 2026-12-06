@@ -50,11 +50,51 @@ son rang."
   (loop for r in reseaux for i from 0
         collect (if (consp r) r (cons (list i) r))))
 
-(defmethod initialize-instance :after ((self agent) &key)
-  (setf (slot-value self 'reseaux) (normaliser-reseaux (slot-value self 'reseaux))))
+;;; Noms. Comme tout ANN, un agent est la valeur globale de son nom (NAME) ;
+;;; mais le nom d'un agent et ceux de ses reseaux sont toujours des symboles de
+;;; :NEUROMUSE, quel que soit le paquetage courant, et chaque reseau embarque
+;;; porte le nom de l'agent et son chemin : AGENT=CHAINE-0-MLP.
+
+(defun symbole-neuromuse (nom &optional instance)
+  "Un symbole de :NEUROMUSE pour NOM (symbole ou chaine) qui ne soit lie a rien
+d'autre qu'INSTANCE : NOM lui-meme s'il est libre, sinon NOM-2, NOM-3..."
+  (let ((base (string-upcase (string nom))))
+    (loop for k from 1
+          for sym = (intern (if (= k 1) base (format nil "~A-~D" base k)) :neuromuse)
+          when (or (not (boundp sym)) (eq (symbol-value sym) instance))
+            return sym)))
+
+(defun renommer (ann nom)
+  "Donne a ANN le nom NOM, symbole de :NEUROMUSE (NOM-2... s'il est pris), lie
+a ANN ; l'ancien nom est delie s'il designait ANN. Rend le nouveau nom."
+  (let ((ancien (name ann)))
+    (when (and ancien (symbolp ancien) (boundp ancien) (eq (symbol-value ancien) ann))
+      (makunbound ancien))
+    (let ((sym (symbole-neuromuse nom ann)))
+      (setf (slot-value ann 'name) sym
+            (symbol-value sym) ann)
+      sym)))
+
+(defun nom-chemin (chemin)
+  "Le chemin en une chaine : (CHAINE 0 MLP) -> \"CHAINE-0-MLP\"."
+  (format nil "~{~A~^-~}" chemin))
+
+(defun nommer-reseaux (agent)
+  "Chaque reseau d'AGENT recoit le nom AGENT=CHEMIN (dans :NEUROMUSE) ; un agent
+embarque renomme a son tour les siens. Rend AGENT."
+  (loop for (chemin . reseau) in (reseaux agent)
+        do (renommer reseau (format nil "~A=~A" (name agent) (nom-chemin chemin)))
+           (when (typep reseau 'agent) (nommer-reseaux reseau)))
+  agent)
+
+(defmethod initialize-instance :after ((self agent) &key name)
+  (setf (slot-value self 'reseaux) (normaliser-reseaux (slot-value self 'reseaux)))
+  (renommer self (or name 'agent))
+  (nommer-reseaux self))
 
 (defmethod (setf reseaux) :around (valeur (self agent))
-  (call-next-method (normaliser-reseaux valeur) self))
+  (prog1 (call-next-method (normaliser-reseaux valeur) self)
+    (nommer-reseaux self)))
 
 (defmethod print-object ((self agent) stream)
   (let ((n (length (reseaux self))))

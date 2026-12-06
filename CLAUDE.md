@@ -203,6 +203,11 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   slot on the matching networks, bypassing the rules (OSC: `/neuromuse/control regler-reseaux "rmlp" "temp" 0.1`).
   `propager-tout` re-pushes the current values. The rule accessor is `regle-propagation`, not `regle` (that name is
   `perceptron`'s `regle` slot). Builds nothing itself: the paths come from whoever builds the agent.
+  Names: an agent's name and its networks' names are always symbols of `:neuromuse`, whatever the current package
+  (`symbole-neuromuse`: NAME if free, else NAME-2, NAME-3...); without `:name` an agent is `AGENT`. Each embedded
+  network is renamed `<agent>=<path>`, path elements joined by `-`, e.g. `SOLISTE=HORLOGE-CHAINE-0-MLP`
+  (`nommer-reseaux`, also run by `(setf reseaux)`; recursive through embedded agents). `renommer ann nom` renames
+  and unbinds the old name if it designated that instance.
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
