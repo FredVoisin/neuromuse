@@ -161,10 +161,10 @@ embarque renomme a son tour les siens (par RENOMMER). Rend AGENT."
 (defun motif-osc (motif)
   "Un motif recu en OSC (chaine) : un entier s'il en a l'air, sinon la chaine
 elle-meme, comparee au nom des symboles du chemin (\"chef\" ~ CHEF, quel que
-soit son paquetage)."
-  (if (stringp motif)
-      (or (ignore-errors (parse-integer motif)) motif)
-      motif))
+soit son paquetage). Un flottant entier (Pd envoie 2 comme 2.0) : ce rang."
+  (cond ((stringp motif) (or (ignore-errors (parse-integer motif)) motif))
+        ((and (floatp motif) (= motif (fround motif))) (round motif))
+        (t motif)))
 
 (defun chemin-correspond-p (motif chemin reseau index)
   "Le reseau RESEAU, de chemin CHEMIN, au rang INDEX dans l'agent, correspond-il
