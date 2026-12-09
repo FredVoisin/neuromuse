@@ -199,4 +199,49 @@ attaques sont distinctes) ; reessayer avec un BEAT-TICKS plus petit."
 ;;; ;; propre, un seul avertissement residuel (une note decalee de 60 ticks).
 ;;; (midi-file-to-acdll "data/Dukas_Apprenti_sorcier.mid" :beat-ticks 120)
 
+;;; ------------------------------------------------------------------
+;;; Ecriture d'un fichier MIDI monophonique
+
+(defun octets-vlq (n)
+  "N en quantite a longueur variable MIDI : liste d'octets, poids fort d'abord
+(l'inverse de READ-VLQ)."
+  (let ((octets (list (logand n #x7f))))
+    (loop while (> n #x7f)
+          do (setf n (ash n -7))
+             (push (logior #x80 (logand n #x7f)) octets))
+    octets))
+
+(defun ecrire-midi (chemin notes &key (pas 60) (division 480) (tempo 606061)
+                                      (mesure '(3 8)) (metronome 36) (velocite 80) (canal 0)
+                                      (nom "neuromuse"))
+  "Ecrit NOTES ((hauteur duree) ..., duree en pas de PAS ticks, hauteur NIL = silence)
+dans le fichier MIDI CHEMIN : format 0, une piste, DIVISION ticks par noire, TEMPO
+en microsecondes par noire, MESURE (numerateur denominateur), METRONOME en tops
+d'horloge par battement, NOM le nom de la piste. Par defaut, ceux de data/INV.mid :
+une triple croche par pas a 480 ticks par noire, environ 99 a la noire, 3/8.
+Rend CHEMIN."
+  (let ((ev '()) (attente 0))
+    (flet ((emettre (&rest octets)
+             (setf ev (append ev (octets-vlq attente) octets) attente 0)))
+      (let ((n (map 'list #'char-code nom)))
+        (apply #'emettre #xff #x03 (length n) n))
+      (emettre #xff #x51 3 (ldb (byte 8 16) tempo) (ldb (byte 8 8) tempo) (ldb (byte 8 0) tempo))
+      (emettre #xff #x58 4 (first mesure) (round (log (second mesure) 2)) metronome 8)
+      (loop for (h d) in notes
+            do (if h
+                   (progn (emettre (logior #x90 canal) h velocite)
+                          (incf attente (* d pas))
+                          (emettre (logior #x80 canal) h 0))
+                   (incf attente (* d pas))))
+      (emettre #xff #x2f 0))
+    (ensure-directories-exist chemin)
+    (with-open-file (o chemin :direction :output :element-type '(unsigned-byte 8)
+                              :if-exists :supersede)
+      (flet ((u32 (x) (loop for s from 24 downto 0 by 8 do (write-byte (ldb (byte 8 s) x) o)))
+             (u16 (x) (write-byte (ldb (byte 8 8) x) o) (write-byte (ldb (byte 8 0) x) o)))
+        (write-sequence (map 'vector #'char-code "MThd") o) (u32 6) (u16 0) (u16 1) (u16 division)
+        (write-sequence (map 'vector #'char-code "MTrk") o) (u32 (length ev))
+        (write-sequence (coerce ev 'vector) o)))
+    chemin))
+
 ; eof
