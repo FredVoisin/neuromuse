@@ -1,6 +1,6 @@
-# neuromuse
-
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24768801.svg)](https://doi.org/10.5281/zenodo.24768801)
+
+# neuromuse
 
 **Artificial neural networks for music and artistic production with real-time applications** (since 1999)
 
