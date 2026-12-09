@@ -10,7 +10,7 @@
 ;;;;
 ;;;; Un chant est une liste de trames, une trame une liste de bandes (dB
 ;;;; normalises, -50 dB -> 0.0, 0 dB -> 1.0), comme *CHANTS* de
-;;;; fred/chants/transcription/chants_vecteurs.lisp.
+;;;; fred/stimuli/chants/transcription/chants_vecteurs.lisp.
 ;;;;
 ;;;; Principe (rapport GP, section 6) :
 ;;;;  - chaque bande est ramenee a un niveau 0..5 (0 sous -40 dB, puis par 8 dB),
@@ -72,9 +72,9 @@ Les alphabets, transcriptions et references sont faits avec celle en vigueur.")
 
 (defparameter *representations*
   '(:bandes (:niveaux niveaux-bandes :variable *chants*
-             :fichier "fred/chants/transcription/chants_vecteurs.lisp")
+             :fichier "fred/stimuli/chants/transcription/chants_vecteurs.lisp")
     :hauteur-niveau (:niveaux niveaux-hauteur-niveau :variable *chants-hn*
-                     :fichier "fred/chants/transcription/chants_hauteurs.lisp"))
+                     :fichier "fred/stimuli/chants/transcription/chants_hauteurs.lisp"))
   "Les representations des chants : fonction de niveaux, variable de la plist
 des chants (nom -> trames), fichier qui la definit (chemin relatif au depot).")
 

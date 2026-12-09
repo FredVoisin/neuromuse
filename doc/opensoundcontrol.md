@@ -147,7 +147,7 @@ learning rate, `generate`…) needs no method of its own: `osc-control-server` (
 For anything that doesn't fit "push the current output every `latence` seconds" — scheduling discrete
 note-on/note-off events from a trained network's predictions, for instance — call `send-osc` directly
 instead of going through `osc-output-server`. That's how `play-events-osc` (`src/osc.lisp`, used by
-`fred/auclairdelalune/examples/acdll-transformer.lisp`) drives Pd in real time: it decodes each predicted frame into notes and calls
+`fred/examples/auclairdelalune/examples/acdll-transformer.lisp`) drives Pd in real time: it decodes each predicted frame into notes and calls
 `send-osc` itself for each note-on/note-off, timed against a tempo, rather than streaming the raw
 `(output ann)` vector on a fixed clock.
 
