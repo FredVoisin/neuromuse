@@ -63,7 +63,8 @@ distance options (`'euclidian` default vs `'neuromuse-distance`) and `learn` (no
 neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine), and the
 associative memories (Dec. 2026: `hopfield-creux` small-world wiring, perceptron-rule capacity and noise correction,
 directed edges; `hopfield-moderne` capacity; `hopfield-sequence` replay; `hopfield-boltzmann` at T = 0 and T = 2,
-`energie`; `hopfield-continu` fixed points and completion). It's wired up
+`energie`; `hopfield-continu` fixed points and completion; Dec. 2026: `lenet` geometry, finite-difference gradient
+checks, gesture recognition, save/reload, and `neocognitron` shift invariance). It's wired up
 via a second system, `neuromuse-test`, defined at the bottom of `neuromuse.asd`
 (`:depends-on (:neuromuse :prove)`, loads `tests/neuromuse.lisp`) and referenced from `neuromuse`'s
 `:in-order-to ((test-op (test-op "neuromuse-test")))`. Requires Quicklisp for `:prove`.
@@ -190,6 +191,37 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   output in `outputs` and the last one in `output`; `push-input` slides a window of `window` frames for real-time use
   (UDP/OSC servers, see below); `generate`, `save`, `write-dot` (also of the attention, `transformer-attention-dot-
   source`).
+- `lenet` and `neocognitron` (`src/cnn.lisp`, Dec. 2026, loaded right after `transformer`) — sibling subclasses of
+  `cnn` (itself a subclass of `ANN`; named `reseau-convolutif`, with the backprop class named `cnn`, until Fred renamed
+  them the same day), which holds what they share: the `carte` struct (feature map:
+  `forme` `(n)` or `(h w)`, a vector of channel lists), window geometry (`plan-fenetres`: `:causal`, `:same`,
+  `:valid` padding, dilation, stride; in 2D `:causal` only on the first axis), `dimension` 1 (a list of frames of
+  `in-size` channels, as for the transformer) or 2 (a grid of rows, cells a number or a channel list), `push-input`
+  (sliding `window`), `save`, `clear`. The architecture is data, the `couches` slot, a list of readable modules a GP
+  can generate and mutate: `lenet` `(:conv filtres noyau &key dilatation pas remplissage fonction)`, `(:pool taille
+  &key pas mode)`, `(:global &key mode)`; `neocognitron` `(:s plans noyau &key r q colonne dilatation pas
+  remplissage)`, `(:c noyau &key pas alpha remplissage)`. `make-instance` with `:couches` builds the weights itself
+  (like `som`; `make-lenet`/`make-neocognitron` are the usual macros), `net` stays nested lists of numbers, nil for a
+  layer without learnt weights. GP helpers: `formes-couches` (pure; nil for an impossible architecture),
+  `forme-sortie`, `nombre-poids`, `signature-poids` (weight shapes only), `transferer-poids` (copies layers of same
+  rank and shape). `lenet` (LeCun's family; LeNet-5 is one choice of `couches`): a conv layer is an MLP weight matrix (`filtres x (noyau volume x channels + 1)`) applied to
+  every window, backprop with `matrix-vector`/`retropropagate-signal`/`transfer-signal-error`/`accumulate-weights`
+  (whose sum over positions *is* the weight sharing); an output 1x1 conv (`out-fun`) is appended, plus a global mean
+  when `sortie` is `:sequence` (one output per input, vs `:position`, one per position); `run-lenet`, `backpropagate`,
+  `learn` (returns self), `train-lenet`; gradient checked against finite differences (1D/2D, max/mean pooling,
+  stride, relu: relative error ~1e-9). `neocognitron`: Fukushima 1980, unsupervised; S cells `r phi[(1 + a.x)/(1 +
+  r/(1+r) b v) - 1]`, V cell `v = sqrt(sum c x^2)`, C cells `psi = phi/(alpha + phi)` over Gaussian fixed weights
+  (`poids-gaussiens`, via `gaussian-hat`); `learn` reinforces each plane at its representative (`a += q c x`, `b += q
+  v`, times `learn-fact`, default 1.0): the plane's strongest cell, only if it is also the strongest of its
+  hypercolumn (all planes, `colonne` positions around, default 1) — the first version took the plane's best cell
+  among positions where it won its column, and nearly every plane got reinforced by every pattern, became generalist
+  and was silenced by its own inhibition; `output` = max of each last-layer plane, so `etat-symbolique` gives the
+  category; `train-neocognitron` pushes into `history-error` the number of patterns whose category changed. Measured
+  (`make-neocognitron` docstring): 4 strokes on a 9x9 grid learnt at one position, recognized at 36 shifts in 99 %
+  of cases over 6 seeds; in 1D (melodic contours) results depend on the seed (stride aliasing, merged categories).
+  Local names in this file must not clash with `prove` (an `flet` named `plan` and a variable `ok` did, through the
+  `udp.lisp` export sweep). Not done: UDP/OSC servers (better one class shared with the transformer than
+  copies), GUI view, the supervised neocognitron (Fukushima 1983).
 - `agent` (`src/agent.lisp`, Dec. 2026) — **not** a subclass of `ANN`: a standalone class that embeds ANNs and
   propagates its settings to them. It re-declares the ANN slots it needs under the same accessors (`name`, `input`,
   `output`, `temp`, `net-temp`, `learn-fact`, `verbose`, `superdaemon`, `daemons`, `latence`, `history`), so the same
@@ -360,7 +392,9 @@ reaches it; it exports its own entry points from its `defpackage`.)
 
 `src/maths.lisp` — the numerical/matrix core:
 - Activation/transfer functions as generics dispatching on `number`/`list`/`vector`: `binary`, `sign`,
-  `logistic`, `sigmoide`, `linear`, `boltzmann` (all take `:thresh :temp :learn :slope`).
+  `logistic`, `sigmoide`, `linear`, `relu` (Dec. 2026, with its derivative in `transfer-signal-error`; also the
+  neocognitron's phi), `boltzmann` (all take `:thresh :temp :learn :slope`). `random-listarray` (uniform
+  ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
 - Matrix/vector algebra on plain lists (not CL arrays), e.g. `multiply-matrix-and-vector`,
   `multiply-two-matrices`, `add-2-matrices`, `transpose`, `hadamar-product`, `substract-2-vectors`.
 - Distance/error: `euclidian`, `euclidian-fast`, `neuromuse-distance` (historical SOM distance d(x, x*w), see `som`

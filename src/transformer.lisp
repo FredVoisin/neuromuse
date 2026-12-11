@@ -16,7 +16,8 @@
 ;;;;     vector-sum, substract-2-vectors, add-two-vectors, multiply-vector,
 ;;;;     make-listarray, noise (température des poids, NET-TEMP), temp-value
 ;;;;     (température des sorties, TEMP), check-error (mesure d'erreur, comme
-;;;;     pour le MLP) ; sample-index (ajoutée) et round1 servent dans
+;;;;     pour le MLP), random-listarray (initialisation, déplacée d'ici) ;
+;;;;     sample-index (ajoutée) et round1 servent dans
 ;;;;     examples/transformer-test.lisp. DOT-PRODUCT, MATRIX-VECTOR,
 ;;;;     RETROPROPAGATE-SIGNAL, TRANSFER-SIGNAL-ERROR, ACCUMULATE-WEIGHTS,
 ;;;;     WITH-BIAS, POSITIONAL-ENCODING, LAYER-NORM, LAYER-NORM-RETROPROPAGATION,
@@ -107,11 +108,7 @@ NB : le slot ATTENTION hérité de ANN est un délai des serveurs UDP, rien à v
 
 ;;; Initialisation
 
-(defun random-listarray (dim0 dim1)
-  "Matrice DIM0 x DIM1 (liste de listes) de poids uniformes dans
-[-1/sqrt(DIM1), 1/sqrt(DIM1)[."
-  (let ((r (/ 1.0 (sqrt dim1))))
-    (make-listarray dim0 dim1 #'(lambda () (- (random (* 2 r)) r)))))
+;; RANDOM-LISTARRAY a demenage dans maths.lisp (partagee avec cnn.lisp).
 
 (defun init-layer-norm (size)
   (list (make-list size :initial-element 1.0)

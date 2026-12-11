@@ -20,6 +20,7 @@
 		 (:file "som")
 		 (:file "rosom")
 		 (:file "transformer")
+		 (:file "cnn")
 		 (:file "midi")
 		 (:file "read-write")
 		 (:file "observateur")

@@ -99,6 +99,23 @@
   (dotimes (i (length x) x)
     (setf (aref x i) (linear (aref x i) :thresh thresh :slope slope))))
 
+(defgeneric relu (x &key thresh temp learn slope)
+  (:documentation "Rectification (« ReLU ») de x : max(0, slope . x - thresh).
+C'est aussi la fonction phi du neocognitron de Fukushima (1980), cf.
+src/cnn.lisp. Pure, y compris sur un vecteur (contrairement a LINEAR)."))
+
+(defmethod relu ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (declare (ignore learn))
+  (if (temp-value temp)
+      (random 1.0)
+      (max 0.0 (- (* slope x) thresh))))
+
+(defmethod relu ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
+
+(defmethod relu ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (map 'vector #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
+
 (defun boltzmann-distr (x temp &optional (thresh 0))
   (when (= 0 temp) (setf temp 1E-32))
   (/ 1 (+ 1 (exp (/ (- (- x thresh)) temp)))))
@@ -490,6 +507,13 @@ meme falloff gaussien que le voisinage d'un SOM) -- cf. (radius ann)."
                                    do (setf row (mapcar #'(lambda (c xj) (+ c (* si xj))) row x)))
                            row))))
     (add-2-matrices matrix (diffuse-rows correction radius))))
+
+(defun random-listarray (dim0 dim1)
+  "Matrice DIM0 x DIM1 (liste de listes) de poids uniformes dans
+[-1/sqrt(DIM1), 1/sqrt(DIM1)[ -- l'initialisation des matrices du
+transformer et du CNN (deplacee de transformer.lisp)."
+  (let ((r (/ 1.0 (sqrt dim1))))
+    (make-listarray dim0 dim1 #'(lambda () (- (random (* 2 r)) r)))))
 
 (defun add-2-matrices (a-matrix b-matrix
 		       &key (result (make-listarray (length a-matrix)
@@ -1123,9 +1147,11 @@ encore) -- pure, generique, aucune dependance au reste de mlp.lisp."
 (defun transfer-signal-error (fun activation error)
   "Signal d'erreur avant la fonction de transfert FUN, connaissant ACTIVATION
 (sa sortie) et ERROR (le signal apres). Pour #'logistic, HIDDEN-SIGNAL-ERROR ;
-pour #'linear, ERROR tel quel (derivee 1)."
+pour #'linear, ERROR tel quel (derivee 1) ; pour #'relu, ERROR la ou
+l'activation est positive, 0 ailleurs."
   (cond ((eq fun #'logistic) (hidden-signal-error activation error))
         ((eq fun #'linear) error)
+        ((eq fun #'relu) (mapcar #'(lambda (a e) (if (plusp a) e 0.0)) activation error))
         (t (error "Pas de derivee connue pour la fonction de transfert ~S." fun))))
 
 (defun with-bias (x)

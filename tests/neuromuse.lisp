@@ -565,4 +565,109 @@
                      "etat sans nom : la liste des reglages de la classe")))
           (sb-bsd-sockets:socket-close s))))))
 
+(defun lenet-test-perte (c entree)
+  "1/2 |but - sortie|^2 sur toutes les positions de sortie de C."
+  (run-lenet c :in entree)
+  (let ((buts (if (eq (sortie c) :sequence) (list (goal c)) (last (goal c) (length (outputs c))))))
+    (loop for y in (outputs c) for g in buts sum (* .5 (loop for a in y for b in g sum (expt (- a b) 2))))))
+
+(defun lenet-test-gradient (c entree)
+  "Plus grand ecart relatif entre la correction de BACKPROPAGATE (LEARN-FACT
+1 : moins le gradient) et le gradient par differences finies, sur quelques
+poids de chaque couche."
+  (setf (learn-fact c) 1.0 (net-temp c) 0.0 (temp c) 0.0)
+  (let ((w0 (copy-tree (net c))) (pire 0.0))
+    (backpropagate c entree)
+    (let ((analytique (net c)))
+      (loop for l from 0 below (length w0)
+            when (nth l w0)
+              do (dotimes (essai 4)
+                   (let ((i (random (length (nth l w0)))) (j (random (length (first (nth l w0)))))
+                         (wp (copy-tree w0)) (wm (copy-tree w0)))
+                     (incf (nth j (nth i (nth l wp))) 1d-4)
+                     (decf (nth j (nth i (nth l wm))) 1d-4)
+                     (let ((num (/ (- (progn (setf (net c) wp) (lenet-test-perte c entree))
+                                      (progn (setf (net c) wm) (lenet-test-perte c entree)))
+                                   2d-4))
+                           (ana (- (nth j (nth i (nth l w0))) (nth j (nth i (nth l analytique))))))
+                       (setf pire (max pire (/ (abs (- num ana)) (max 1d-8 (+ (abs num) (abs ana)))))))))))
+    (setf (net c) w0)
+    pire))
+
+(subtest "cnn (lenet) : geometrie, gradient, apprentissage"
+  (let ((*random-state* (sb-ext:seed-random-state 42)))
+    (flet ((trames (n k) (loop repeat n collect (loop repeat k collect (random 1d0)))))
+      (is (formes-couches '((:conv 4 3) (:conv 2 3 :dilatation 2 :remplissage :valid) (:pool 2))
+                          '(10) 1 1 :causal)
+          '(((10) 1) ((10) 4) ((6) 2) ((3) 2))
+          "formes-couches : causal garde la longueur, valid la reduit, pool divise")
+      (is (formes-couches '((:conv 2 5 :remplissage :valid) (:pool 4)) '(6) 1 1 :causal) nil
+          "formes-couches : architecture impossible -> NIL")
+      (is (nth-value 1 (plan-fenetres '(5) '(3) 2 1 :causal)) '((nil nil 0) (nil nil 1) (nil 0 2) (nil 1 3) (0 2 4))
+          "plan-fenetres : causal dilate, la position t ne voit que t, t-2, t-4")
+      (ok (handler-case (progn (make-instance 'lenet :couches '((:dense 3))) nil) (error () t))
+          "lenet : module inconnu, erreur a la construction")
+      (let ((c (make-instance 'lenet :in-size 3 :out-size 2 :out-fun #'linear
+                                   :couches '((:conv 4 3) (:conv 5 3 :dilatation 2 :fonction relu)))))
+        (setf (goal c) (trames 10 2))
+        (ok (< (lenet-test-gradient c (trames 10 3)) 1d-5) "lenet 1D causal (logistic, relu, sortie lineaire) : gradient exact"))
+      (let ((c (make-instance 'lenet :in-size 2 :out-size 3 :sortie :sequence
+                                   :couches '((:conv 4 3 :remplissage :same) (:pool 2)
+                                              (:conv 3 2 :pas 2 :remplissage :valid) (:global :mode :max)))))
+        (setf (goal c) '(.2 .9 .4))
+        (ok (< (lenet-test-gradient c (trames 13 2)) 1d-5) "lenet pool max, pas, global max, :sequence : gradient exact"))
+      (let ((c (make-instance 'lenet :in-size 1 :out-size 2 :dimension 2 :sortie :sequence
+                                   :couches '((:conv 3 (3 2)) (:pool 2 :mode :moyenne) (:conv 4 3)))))
+        (setf (goal c) '(.1 .8))
+        (ok (< (lenet-test-gradient c (loop repeat 7 collect (loop repeat 6 collect (random 1d0)))) 1d-5)
+            "lenet 2D, pool moyenne : gradient exact")))
+    ;; un geste montant ou descendant, n'importe ou dans 16 trames
+    (flet ((geste (monte) (let ((d (random 10)))
+                            (loop for i below 16
+                                  collect (list (if (< d i (+ d 5))
+                                                    (if monte (/ (- i d) 5.0) (- 1 (/ (- i d) 5.0)))
+                                                    0.0))))))
+      (let ((c (make-instance 'lenet :in-size 1 :out-size 2 :sortie :sequence :remplissage :same
+                                   :couches '((:conv 4 3 :fonction relu) (:pool 2) (:conv 4 3) (:global :mode :max)))))
+        (setf (stop c) 200 (learn-fact c) .2)
+        (train-lenet c (loop repeat 20 append (list (geste t) (geste nil))) (loop repeat 20 append (list '(1 0) '(0 1))))
+        (is (+ (loop repeat 20 count (= 0 (progn (run-lenet c :in (geste t)) (etat-symbolique c))))
+               (loop repeat 20 count (= 1 (progn (run-lenet c :in (geste nil)) (etat-symbolique c)))))
+            40 "lenet :sequence : gestes nouveaux reconnus ou qu'ils soient")))
+    (let ((c (make-instance 'lenet :in-size 2 :out-size 2 :couches '((:conv 3 3) (:conv 3 3 :dilatation 2))))
+          (c2 (make-instance 'lenet :in-size 2 :out-size 2 :couches '((:conv 3 3) (:conv 4 3)))))
+      (is (signature-poids c) '(lenet ((3 7) (3 10) (2 4))) "lenet : signature des poids")
+      (is (nth-value 1 (transferer-poids c c2)) 1 "transferer-poids : seule la couche de meme forme")
+      (is (length (push-input c '(.1 .2))) 2 "lenet : push-input, une trame")
+      (let ((chemin (format nil "/tmp/neuromuse-test-lenet-~D.lisp" (random 1000000))))
+        (save c chemin)
+        (let ((c3 (with-open-file (f chemin) (read f) (eval (read f)))))
+          (is (run-lenet c3 :in '((.1 .2) (.3 .4))) (run-lenet c :in '((.1 .2) (.3 .4))) "lenet : save puis rechargement"))
+        (delete-file chemin)))))
+
+(subtest "neocognitron (Fukushima 1980) : auto-organisation, invariance au decalage"
+  (let ((*random-state* (sb-ext:seed-random-state 2)))
+    (flet ((grille (forme dx dy)
+             (loop for i below 9
+                   collect (loop for j below 9
+                                 collect (if (member (list (- i dy) (- j dx)) forme :test #'equal) 1.0 0.0)))))
+      (let ((formes '(((0 0) (0 1) (0 2) (0 3)) ((0 0) (1 0) (2 0) (3 0))
+                      ((0 0) (1 1) (2 2) (3 3)) ((0 3) (1 2) (2 1) (3 0))))
+            (neo (make-instance 'neocognitron :in-size 1 :dimension 2
+                                              :couches '((:s 12 3 :r 10.0 :q 5.0) (:c 5 :pas 2)
+                                                         (:s 8 3 :r 1.5 :q 20.0) (:c 3)))))
+        (multiple-value-bind (n categories)
+            (train-neocognitron neo (mapcar #'(lambda (f) (grille f 2 2)) formes) :epoques 20)
+          (declare (ignore n))
+          (is (length (remove-duplicates categories)) 4 "neocognitron : quatre traits, quatre categories, sans professeur")
+          (ok (>= (loop for f in formes
+                        for c in categories
+                        sum (loop for dx below 6
+                                  sum (loop for dy below 6
+                                            count (progn (run-neocognitron neo :in (grille f dx dy))
+                                                         (eql c (etat-symbolique neo))))))
+                  (* .9 4 36))
+              "neocognitron : chaque trait reconnu a (presque) tous ses decalages")
+          (is (signature-poids neo) '(neocognitron (((12 9) 12) nil ((8 108) 8) nil)) "neocognitron : signature des poids"))))))
+
 (finalize)
