@@ -373,6 +373,25 @@
                 (is (stdp (with-open-file (i f) (read i) (eval (read i)))) '(:comparer :trace) "save : le reglage STDP est relu" :test #'equal))
       (when (probe-file f) (delete-file f)))))
 
+(subtest "som: STDP, reponse :potentiel (integre-et-tire)"
+  (let ((m (make-instance 'som :size 4 :input 2
+                               :stdp '(:reponse :potentiel :mode :remplace :seuil-tir 1.5 :adaptation 0.2))))
+    (setf (learn-fact m) 0.0)
+    (loop for neurone in (net m) for k from 0
+          do (loop for synapse in (net neurone) for w in (if (zerop k) '(1.0 0.0) '(0.0 0.0))
+                   do (setf (cadr synapse) w)))
+    (setf (input m) #(1 0)) (learn m)
+    (is (potentiels m) '(1.0 0.0 0.0 0.0) "une impulsion : le courant w.s s'ajoute au potentiel, sous le seuil"
+        :test (lambda (a b) (every (lambda (x y) (< (abs (- x y)) 1e-6)) a b)))
+    (is (first (trace-post m)) 0.0 "sous le seuil : pas de reponse")
+    (learn m)
+    (is (potentiels m) '(0.0 0.0 0.0 0.0) "1 + exp(-0,5) > 1,5 : le neurone 0 tire, tous les potentiels retombent" :test #'equal)
+    (is (first (trace-post m)) 1.0 "le neurone qui tire repond" :test #'=)
+    (is (first (seuils-adaptes m)) 0.2 "son seuil monte de :adaptation" :test (lambda (a b) (< (abs (- a b)) 1e-6)))
+    (oublier-stdp m)
+    (setf (input m) #(0 1))
+    (is (loop repeat 5 collect (stdp-ecouter m)) '(nil nil nil nil nil) "aucun courant : aucun tir, STDP-ECOUTER rend NIL")))
+
 (subtest "rosom: construction and activation"
   (let ((r (make-instance 'rosom :name 'rosom-shape-test)))
     (init r :size 4 :input 3)

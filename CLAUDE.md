@@ -63,7 +63,7 @@ distance options (`'euclidian` default vs `'neuromuse-distance`) and `learn` (no
 neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine), and the
 associative memories (Dec. 2026: `hopfield-creux` small-world wiring, perceptron-rule capacity and noise correction,
 directed edges; `hopfield-moderne` capacity; `hopfield-sequence` replay; `hopfield-boltzmann` at T = 0 and T = 2,
-`energie`; `hopfield-continu` fixed points and completion; som STDP (rule against exp(-dt/tau), order discrimination, save); Dec. 2026: `lenet` geometry, finite-difference gradient
+`energie`; `hopfield-continu` fixed points and completion; som STDP (rule against exp(-dt/tau), order discrimination, save; integrate-and-fire response); Dec. 2026: `lenet` geometry, finite-difference gradient
 checks, gesture recognition, save/reload, and `neocognitron` shift invariance). It's wired up
 via a second system, `neuromuse-test`, defined at the bottom of `neuromuse.asd`
 (`:depends-on (:neuromuse :prove)`, loads `tests/neuromuse.lisp`) and referenced from `neuromuse`'s
@@ -303,7 +303,14 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   `entree-comparee`) compare the weights with the presynaptic trace instead of the frame: the map sees the order of
   recent events. `stdp-ecouter` = advance the traces + `find-winner`, for recognition without learning;
   `oublier-stdp` resets the traces (between sequences; `init` does it too). `save` writes the `stdp` setting, not the
-  traces. Measured (tests): rule exact against exp(-dt/tau); two orders of the same 4 events (0 1 2 3 / 3 2 1 0) get
+  traces. `:reponse :potentiel` makes the neurons integrate-and-fire (Masquelier & Thorpe 2007, Diehl & Cook 2015;
+  `stdp-integrer`): potential u_k decays by exp(-dt/`:tau-m`) and receives sum_i w_ki s_i, the neuron most above its
+  threshold `:seuil-tir` (1 + a_k) fires alone and all potentials reset (winner-take-all); `learn`'s winner is that
+  neuron, and a frame without a spike corrects nothing; a_k += `:adaptation` per spike, decays by `:tau-seuil`
+  (homeostasis; `seuils-adaptes`, written by `save`); `:somme-poids` renormalizes each neuron's weight sum;
+  `stdp-ecouter` then returns the firing neuron or nil (thresholds frozen). INIT's weights are +-0.25: set them
+  positive first. Note u = w . (leaky trace of the impulses): the same order information as `:comparer :trace`, read
+  by a dot product and a threshold instead of a distance. Measured (tests): rule exact against exp(-dt/tau); two orders of the same 4 events (0 1 2 3 / 3 2 1 0) get
   distinct winners with `:comparer :trace` (0/4 shared over 3 seeds, 4/4 without STDP), and the winner of an event
   weighs the channel before it more than the one after it (0.79 vs 0.10 for every seed; Kohonen on the trace alone: 0.51-0.59 vs 0.16-0.38).
   `error-scaling` sets the neighbourhood Gaussian's width in `learn` (`neighbourhood-width`):

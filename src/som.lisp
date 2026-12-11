@@ -106,7 +106,15 @@
     :initform nil :accessor trace-post)
    (entree-precedente
     ;; STDP, detection :MONTEE : l'entree de la trame precedente.
-    :initform nil :accessor entree-precedente))
+    :initform nil :accessor entree-precedente)
+   (potentiels
+    ;; STDP :REPONSE :POTENTIEL : le potentiel de membrane de chaque neurone,
+    ;; memoire temporaire.
+    :initform nil :accessor potentiels)
+   (seuils-adaptes
+    ;; STDP :REPONSE :POTENTIEL : l'adaptation du seuil de chaque neurone
+    ;; (homeostasie), appris : SAVE l'ecrit.
+    :initform nil :accessor seuils-adaptes))
   (:documentation "som"))
 
 ;; Naming an explicitly-named instance (binding SELF to NAME itself, cf.
@@ -157,6 +165,7 @@
   (setf (winner self) (random size)
 	(max-error self) 0.0     ; nouveaux poids : l'echelle des erreurs repart de zero
 	(trace-pre self) nil (trace-post self) nil (entree-precedente self) nil
+	(potentiels self) nil (seuils-adaptes self) nil
 	(input self) (coerce (make-list input :initial-element 0) 'vector)
 	(output self) (make-list input :initial-element 0))
   (values self))
@@ -303,12 +312,21 @@ gagnant) et faisait echouer LEARN."
   (let* ((impulsions (when (stdp ann) (stdp-avancer ann)))   ; STDP : traces avancees d'une trame
 	(input (entree-comparee ann))
 	(n (length (net ann)))
-	(winner (find-winner ann))
+	(proche (find-winner ann))	; le gagnant au sens de la distance
 	(reglages (stdp-reglages ann))
+	(potentiel (and impulsions (eq (getf reglages :reponse) :potentiel)))
+	;; STDP :REPONSE :POTENTIEL : le gagnant est le neurone qui tire, s'il
+	;; y en a un ; sinon la carte ne repond pas et rien n'est corrige
+	(tir (when potentiel (stdp-integrer ann impulsions)))
+	(winner (if potentiel
+		    (when tir (let ((vn (nth (car tir) (net ann)))) (list vn (distance vn))))
+		    proche))
 	(remplace (and impulsions (eq (getf reglages :mode) :remplace)))
 	;; STDP : la carte ne repond qu'aux trames qui portent un evenement
-	(repond (and impulsions (or (eq (getf reglages :reponse) :toujours)
-				    (some #'plusp impulsions))))
+	(repond (and impulsions winner
+		     (or potentiel
+			 (eq (getf reglages :reponse) :toujours)
+			 (some #'plusp impulsions))))
 	(profils '())
 	(radius (radius ann))
 	(learn (learn-fact ann))
@@ -322,6 +340,7 @@ gagnant) et faisait echouer LEARN."
 	voisins
 	f h)
 		;correction du gagnant
+    (when winner
     (setf f #'2d ;(read-from-string (format nil "~Sd" (cadr topos)))
 	  h #'d2 ;(read-from-string (format nil "d~S" (cadr topos)))
 	  coord-w (funcall f (car (id winner)) n)
@@ -355,9 +374,9 @@ gagnant) et faisait echouer LEARN."
 	      (dotimes (i (length input))
 		(let ((synapse (nth i (net vn))))
 		  (setf (cadr synapse)
-			(+ (cadr synapse) (* correction (- (elt input i) (cadr synapse))))))))))
+			(+ (cadr synapse) (* correction (- (elt input i) (cadr synapse)))))))))))
     (when impulsions (stdp-appliquer ann impulsions profils))
-    (setf (current-error ann) (cadr winner))  ;; distance du gagnant, homogeneite avec mlp/perceptron
+    (setf (current-error ann) (cadr (or winner proche)))  ;; distance du gagnant, homogeneite avec mlp/perceptron
     (setf (epoch ann) (1+ (epoch ann)))
     (values ann)))  ;; le som appris, pour pouvoir le reinjecter dans une fonction
 
@@ -388,15 +407,31 @@ gagnant) et faisait echouer LEARN."
 ;; avec la topologie de la carte en plus).
 ;;
 ;; Les entrees de neuromuse sont des trames de valeurs, pas des impulsions :
-;; :DETECTION dit ce qui fait impulsion. Et un neurone de la carte n'integre
-;; rien dans le temps : avec :COMPARER :TRACE, il compare ses poids a la trace
-;; presynaptique plutot qu'a l'entree de la trame, et voit donc l'ordre des
-;; evenements recents (FIND-WINNER et LEARN, via ENTREE-COMPAREE). Pour
-;; reconnaitre sans apprendre en suivant les traces : STDP-ECOUTER.
+;; :DETECTION dit ce qui fait impulsion. Un neurone de la carte n'integre
+;; rien dans le temps, sauf avec :REPONSE :POTENTIEL (plus bas) : avec
+;; :COMPARER :TRACE, il compare ses poids a la trace presynaptique plutot qu'a
+;; l'entree de la trame, et voit donc l'ordre des evenements recents
+;; (FIND-WINNER et LEARN, via ENTREE-COMPAREE). Pour reconnaitre sans
+;; apprendre en suivant les traces : STDP-ECOUTER.
+;;
+;; :REPONSE :POTENTIEL : chaque neurone devient integre-et-tire, comme chez
+;; Masquelier et Thorpe (2007) et Diehl et Cook (2015). Son potentiel u_k
+;; decroit de exp(-dt/:TAU-M) a chaque trame et recoit le courant des
+;; impulsions d'entree, sum_i w_ki s_i ; le neurone dont le potentiel depasse
+;; le plus son seuil :SEUIL-TIR (1 + a_k) tire, et lui seul (inhibition
+;; laterale : le gagnant prend tout) ; tous les potentiels retombent alors a
+;; 0. Le gagnant de LEARN est ce neurone (avec son voisinage), et la trame ou
+;; aucun neurone ne tire ne corrige rien (ni Kohonen, ni renforcement STDP).
+;; Homeostasie : a_k augmente de :ADAPTATION a chaque tir et decroit de
+;; exp(-dt/:TAU-SEUIL), pour qu'un neurone ne prenne pas tout. :SOMME-POIDS
+;; (un nombre) ramene apres chaque trame la somme des poids de chaque neurone
+;; a cette valeur (Diehl et Cook 2015). Les poids de depart de INIT sont
+;; dans +-0,25 : pour un courant positif, les mettre d'abord dans les :BORNES.
 
 (defparameter *stdp-defaut*
   '(:a+ 1.0 :a- 1.05 :tau+ 0.02 :tau- 0.02 :pas-temps 0.01
-    :seuil 0.5 :detection :niveau :mode :ajoute :comparer :entree :reponse :evenement :bornes (0.0 1.0))
+    :seuil 0.5 :detection :niveau :mode :ajoute :comparer :entree :reponse :evenement :bornes (0.0 1.0)
+    :tau-m 0.02 :seuil-tir 1.0 :adaptation 0.1 :tau-seuil 1.0 :somme-poids nil)
   "Reglages de la STDP d'une SOM (slot STDP) :
   :A+ :A-      amplitudes relatives du renforcement et de l'affaiblissement,
                multipliees par LEARN-FACT ; a- un peu plus grand que a+, comme
@@ -418,8 +453,16 @@ gagnant) et faisait echouer LEARN."
   :REPONSE     :EVENEMENT (le gagnant et ses voisins ne repondent, pour la
                STDP, que dans une trame qui porte une impulsion d'entree : une
                carte designe un gagnant a chaque trame, meme en silence) ou
-               :TOUJOURS ;
-  :BORNES      (wmin wmax) des poids.")
+               :TOUJOURS, ou :POTENTIEL (integre-et-tire : seul le neurone
+               dont le potentiel franchit son seuil repond, cf. plus haut) ;
+  :BORNES      (wmin wmax) des poids ;
+  et pour :REPONSE :POTENTIEL :
+  :TAU-M       constante de temps du potentiel de membrane, en secondes ;
+  :SEUIL-TIR   seuil de tir, dans les unites de sum_i w_ki s_i ;
+  :ADAPTATION  hausse relative du seuil d'un neurone a chaque tir ;
+  :TAU-SEUIL   constante de temps de retour du seuil, en secondes ;
+  :SOMME-POIDS NIL, ou la somme des poids de chaque neurone, retablie a
+               chaque trame.")
 
 (defun stdp-reglages (ann)
   "Les reglages STDP de ANN, complets (*STDP-DEFAUT* pour ceux qui manquent),
@@ -436,7 +479,8 @@ NIL sans STDP. Un reglage inconnu est une erreur."
 (defun oublier-stdp (ann)
   "Remet a zero les traces STDP de ANN (entre deux sequences, comme CLEAR
 pour un mlp ; les poids restent). Rend ANN."
-  (setf (trace-pre ann) nil (trace-post ann) nil (entree-precedente ann) nil)
+  (setf (trace-pre ann) nil (trace-post ann) nil (entree-precedente ann) nil
+	(potentiels ann) nil)
   ann)
 
 (defun impulsions-pre (x precedente seuil detection)
@@ -508,15 +552,64 @@ neurones."
 		     do (incf (cadr synapse) (* a+ h xi (- wmax (cadr synapse))))))
     (loop for (k . h) in profils
 	  do (setf (nth k (trace-post ann)) (max h (nth k (trace-post ann)))))
+    (let ((somme (getf r :somme-poids)))
+      (when somme
+	(dolist (neurone (net ann))
+	  (let ((total (loop for synapse in (net neurone) sum (cadr synapse))))
+	    (when (plusp total)
+	      (dolist (synapse (net neurone))
+		(setf (cadr synapse) (* (cadr synapse) (/ somme total)))))))))
     ann))
+
+(defun stdp-integrer (ann impulsions &key (adapter t))
+  "STDP :REPONSE :POTENTIEL, une trame : les potentiels de ANN decroissent et
+recoivent le courant des IMPULSIONS ; le neurone qui depasse le plus son seuil
+tire, tous les potentiels retombent a 0 et, si ADAPTER, son seuil monte.
+Rend (indice . potentiel) du neurone qui tire, ou NIL."
+  (let* ((r (stdp-reglages ann))
+	 (n (length (net ann)))
+	 (dt (getf r :pas-temps))
+	 (dm (exp (- (/ dt (getf r :tau-m)))))
+	 (ds (exp (- (/ dt (getf r :tau-seuil)))))
+	 (theta (getf r :seuil-tir))
+	 (meilleur nil) (marge 0.0))
+    (unless (= (length (potentiels ann)) n)
+      (setf (potentiels ann) (make-list n :initial-element 0.0)))
+    (unless (= (length (seuils-adaptes ann)) n)
+      (setf (seuils-adaptes ann) (make-list n :initial-element 0.0)))
+    (when adapter
+      (setf (seuils-adaptes ann) (mapcar (lambda (a) (* a ds)) (seuils-adaptes ann))))
+    (setf (potentiels ann)
+	  (loop for neurone in (net ann)
+		for u in (potentiels ann)
+		collect (+ (* u dm)
+			   (loop for synapse in (net neurone)
+				 for si in impulsions
+				 sum (* si (cadr synapse))))))
+    (loop for u in (potentiels ann)
+	  for a in (seuils-adaptes ann)
+	  for k from 0
+	  do (let ((m (- u (* theta (+ 1 a)))))
+	       (when (and (>= m 0) (or (null meilleur) (> m marge)))
+		 (setf meilleur k marge m))))
+    (when meilleur
+      (let ((u (nth meilleur (potentiels ann))))
+	(when adapter
+	  (incf (nth meilleur (seuils-adaptes ann)) (getf r :adaptation)))
+	(setf (potentiels ann) (make-list n :initial-element 0.0))
+	(cons meilleur u)))))
 
 (defun stdp-ecouter (ann)
   "Une trame sans apprendre : avance les traces STDP de ANN (s'il en a) et
 rend son gagnant (FIND-WINNER), compare a la trace avec :COMPARER :TRACE.
-A utiliser a la place de FIND-WINNER pour reconnaitre un flux avec une carte
-apprise ainsi."
-  (when (stdp ann) (stdp-avancer ann))
-  (find-winner ann))
+Avec :REPONSE :POTENTIEL, le neurone qui tire, (neurone potentiel), ou NIL
+si aucun ne tire (seuils figes). A utiliser a la place de FIND-WINNER pour
+reconnaitre un flux avec une carte apprise ainsi."
+  (let ((impulsions (when (stdp ann) (stdp-avancer ann))))
+    (if (and impulsions (eq (getf (stdp-reglages ann) :reponse) :potentiel))
+	(let ((tir (stdp-integrer ann impulsions :adapter nil)))
+	  (when tir (list (nth (car tir) (net ann)) (cdr tir))))
+	(find-winner ann))))
 
 (defmethod edges ((self som))
   "Les arcs de SELF : ceux de chaque neurone de (net self), cf. EDGES sur

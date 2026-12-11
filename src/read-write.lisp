@@ -127,6 +127,8 @@ tout le reste opere sur IT."
           (format stream "  (setf (neighbourhood it) #'~S)~%" fname))))
     (when (stdp self)
       (format stream "  (setf (stdp it) '~S)~%" (stdp self)))
+    (when (seuils-adaptes self)
+      (format stream "  (setf (seuils-adaptes it) '~S)~%" (seuils-adaptes self)))
     (dolist (n (net self))
       (format stream "  (setf (net (nth ~D (net it))) '~S)~%" (car (id n)) (net n)))
     (format stream "  it)~%"))
