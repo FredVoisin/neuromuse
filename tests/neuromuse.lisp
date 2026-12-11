@@ -323,6 +323,56 @@
           (distance s) 'cosine)
     (ok (learn s) "LEARN tourne avec la distance cosinus")))
 
+(subtest "som: STDP sur les synapses d'entree"
+  (flet ((carte-un-neurone ()
+           (let ((m (make-instance 'som :size 1 :input 2 :stdp '(:mode :remplace))))
+             (setf (learn-fact m) 1.0)
+             (dolist (syn (net (first (net m)))) (setf (cadr syn) 0.5))
+             m))
+         (trame (m x) (setf (input m) x) (stdp-avancer m)))
+    ;; l'entree (canal 0) precede la reponse de 2 trames : renforcement
+    (let ((m (carte-un-neurone)))
+      (trame m #(1 0)) (trame m #(0 0)) (trame m #(0 0))
+      (stdp-appliquer m '(0.0 0.0) '((0 . 1.0)))
+      (is (first (weights (first (net m)))) (+ 0.5 (* 0.5 (exp -1.0))) "pre puis post : w + a+ exp(-dt/tau+) (wmax - w)"
+          :test (lambda (a b) (< (abs (- a b)) 1e-5))))
+    ;; la reponse precede l'entree de 2 trames : affaiblissement
+    (let ((m (carte-un-neurone)))
+      (trame m #(0 0)) (stdp-appliquer m '(0.0 0.0) '((0 . 1.0)))
+      (trame m #(0 0))
+      (stdp-appliquer m (trame m #(1 0)) '())
+      (is (first (weights (first (net m)))) (- 0.5 (* 1.05 0.5 (exp -1.0))) "post puis pre : w - a- exp(-dt/tau-) (w - wmin)"
+          :test (lambda (a b) (< (abs (- a b)) 1e-5)))))
+  (is-error (stdp-reglages (make-instance 'som :size 4 :input 2 :stdp '(:tau 0.02))) 'error "reglage STDP inconnu refuse")
+  ;; deux sequences des memes evenements dans deux ordres : la carte qui
+  ;; compare a la trace les distingue, pas celle qui compare a l'entree
+  (labels ((seq (ordre) (append (loop for c in ordre collect (let ((v (make-array 4 :initial-element 0))) (setf (aref v c) 1) v))
+                              (loop repeat 6 collect (vector 0 0 0 0))))
+         (memes-gagnants (stdp)
+           (let* ((*random-state* (sb-ext:seed-random-state 2))
+                  (m (make-instance 'som :size 16 :input 4 :stdp stdp))
+                  (p1 '(0 1 2 3)) (p2 '(3 2 1 0)))
+             (setf (radius m) 1)
+             (dotimes (e 300)
+               (setf (learn-fact m) (* .3 (- 1 (/ e 300))))
+               (dolist (o (if (evenp e) (list p1 p2) (list p2 p1)))
+                 (dolist (x (seq o)) (setf (input m) x) (learn m))))
+             (flet ((gagnants (o) (oublier-stdp m)
+                      (loop for x in (seq o) repeat 4 do (setf (input m) x) collect (car (id (first (stdp-ecouter m)))))))
+               (let ((g1 (gagnants p1)) (g2 (gagnants p2)))
+                 (values (loop for k below 4 count (= (nth k g1) (nth (- 3 k) g2)))
+                         (weights (nth (nth 1 g1) (net m)))))))))
+    (is (memes-gagnants nil) 4 "sans STDP : un canal, un gagnant, quel que soit l'ordre")
+    (multiple-value-bind (memes w) (memes-gagnants '(:comparer :trace))
+      (is memes 0 "STDP sur la trace : les deux ordres ont des gagnants distincts")
+      (ok (> (first w) (third w)) "gagnant de l'evenement 1 dans 0 1 2 3 : le canal d'avant (0) pese plus que celui d'apres (2)")))
+  (let* ((m (make-instance 'som :name 'som-stdp-test :size 4 :input 2 :stdp '(:comparer :trace)))
+         (f (merge-pathnames "som-stdp-test.lisp" (uiop:temporary-directory))))
+    (unwind-protect
+         (progn (save m (namestring f))
+                (is (stdp (with-open-file (i f) (read i) (eval (read i)))) '(:comparer :trace) "save : le reglage STDP est relu" :test #'equal))
+      (when (probe-file f) (delete-file f)))))
+
 (subtest "rosom: construction and activation"
   (let ((r (make-instance 'rosom :name 'rosom-shape-test)))
     (init r :size 4 :input 3)

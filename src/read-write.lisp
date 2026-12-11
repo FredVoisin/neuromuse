@@ -98,7 +98,7 @@ l'une ni l'autre ne se relit avec ~S. A la place, un unique MAKE-INSTANCE
 reconstruit la grille a la bonne taille (declenchant INIT, donc de nouveaux
 NEURON correctement cables -- NN, ID -- comme a la construction d'origine),
 puis les reglages vraiment utiles (TOPOLOGY, RADIUS, LEARN-FACT, TEMP,
-NET-TEMP, DISTANCE, GRID-DISTANCE, EPOCH, ERROR-SCALING, MAX-ERROR) et, pour chaque neurone, son NET -- les poids
+NET-TEMP, DISTANCE, GRID-DISTANCE, EPOCH, ERROR-SCALING, MAX-ERROR, STDP s'il y en a ; pas ses traces) et, pour chaque neurone, son NET -- les poids
 synaptiques appris, la seule partie de l'etat d'un neurone qui compte pour
 l'usage du SOM (AGE, OUTPUT, DISTANCE d'un neurone restent a leurs valeurs
 par defaut ; NEIGHBOURHOOD est ecrit s'il s'agit d'une fonction nommee,
@@ -125,6 +125,8 @@ tout le reste opere sur IT."
       (let ((fname (if (symbolp f) f (nth-value 2 (function-lambda-expression f)))))
         (when (and (symbolp fname) fname (fboundp fname))
           (format stream "  (setf (neighbourhood it) #'~S)~%" fname))))
+    (when (stdp self)
+      (format stream "  (setf (stdp it) '~S)~%" (stdp self)))
     (dolist (n (net self))
       (format stream "  (setf (net (nth ~D (net it))) '~S)~%" (car (id n)) (net n)))
     (format stream "  it)~%"))

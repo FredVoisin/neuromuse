@@ -63,7 +63,7 @@ distance options (`'euclidian` default vs `'neuromuse-distance`) and `learn` (no
 neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine), and the
 associative memories (Dec. 2026: `hopfield-creux` small-world wiring, perceptron-rule capacity and noise correction,
 directed edges; `hopfield-moderne` capacity; `hopfield-sequence` replay; `hopfield-boltzmann` at T = 0 and T = 2,
-`energie`; `hopfield-continu` fixed points and completion; Dec. 2026: `lenet` geometry, finite-difference gradient
+`energie`; `hopfield-continu` fixed points and completion; som STDP (rule against exp(-dt/tau), order discrimination, save); Dec. 2026: `lenet` geometry, finite-difference gradient
 checks, gesture recognition, save/reload, and `neocognitron` shift invariance). It's wired up
 via a second system, `neuromuse-test`, defined at the bottom of `neuromuse.asd`
 (`:depends-on (:neuromuse :prove)`, loads `tests/neuromuse.lisp`) and referenced from `neuromuse`'s
@@ -291,6 +291,21 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   corrected several times per `learn` step (a corner winner 4 times); fixed with `:test #'equal`
   in October 2026, which also changes `rosom`, the other caller of `voisins`. `save` writes `neighbourhood` when it is a
   named function. Input-space alternative: `'cosine` (1 - cos(x, w), direction only).
+  Since Dec. 2026, optional **STDP** on the input synapses (`stdp` slot, `:stdp` initarg; nil by default, `learn`
+  then bit-for-bit unchanged): t or a plist over `*stdp-defaut*` (`:a+ 1.0 :a- 1.05 :tau+ :tau- 0.02 :pas-temps
+  0.01 :seuil .5 :detection :niveau|:montee|:analogique :mode :ajoute|:remplace :comparer :entree|:trace :reponse
+  :evenement|:toujours :bornes (0 1)`; an unknown key is an error). Online two-trace STDP (Song, Miller & Abbott
+  2000), one `learn` = one frame: `stdp-avancer` decays the traces and turns the input into presynaptic impulses;
+  `stdp-appliquer` depresses w_ki by lf a- y_k s_i (w - wmin) when an input spikes after neuron k responded, and
+  potentiates the responding neurons by lf a+ h_k x_i (wmax - w), lf = `learn-fact`, h_k = 1 for the winner and the
+  neighbourhood Gaussian (rate 1) for its neighbours; with `:reponse :evenement` the map only responds on frames that
+  carry an input impulse. `:comparer :trace` makes `neuron-distance` (so `find-winner` and `learn`, through
+  `entree-comparee`) compare the weights with the presynaptic trace instead of the frame: the map sees the order of
+  recent events. `stdp-ecouter` = advance the traces + `find-winner`, for recognition without learning;
+  `oublier-stdp` resets the traces (between sequences; `init` does it too). `save` writes the `stdp` setting, not the
+  traces. Measured (tests): rule exact against exp(-dt/tau); two orders of the same 4 events (0 1 2 3 / 3 2 1 0) get
+  distinct winners with `:comparer :trace` (0/4 shared over 3 seeds, 4/4 without STDP), and the winner of an event
+  weighs the channel before it more than the one after it (0.79 vs 0.10 for every seed; Kohonen on the trace alone: 0.51-0.59 vs 0.16-0.38).
   `error-scaling` sets the neighbourhood Gaussian's width in `learn` (`neighbourhood-width`):
   `:normalized` (default) is `radius` × min(1, error / `max-error`), `max-error` being the largest
   winner error seen since `init` (PLSOM-like; at full error it is exactly the classic

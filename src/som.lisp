@@ -89,7 +89,24 @@
     ;; :NORMALIZED). Ne fait que croitre : une valeur aberrante la fige haut et
     ;; resserre ensuite tout le voisinage -- la remettre a 0.0 a la main au
     ;; besoin (INIT le fait).
-    :initform 0.0 :initarg :max-error :accessor max-error :type number))
+    :initform 0.0 :initarg :max-error :accessor max-error :type number)
+   (stdp
+    ;; Plasticite dependant du temps des impulsions (STDP) sur les synapses
+    ;; d'entree, en plus (ou a la place) de la regle de Kohonen ; cf. la
+    ;; section STDP plus bas. NIL (defaut) : pas de STDP, LEARN inchange.
+    ;; T : les reglages de *STDP-DEFAUT*. Une liste de proprietes : ces
+    ;; reglages-la, les autres par defaut, p. ex.
+    ;;   (make-instance 'som :size 16 :input 4 :stdp '(:comparer :trace :tau+ 0.05))
+    :initform nil :initarg :stdp :accessor stdp :type list)
+   (trace-pre
+    ;; STDP : une trace par canal d'entree (0..1), memoire temporaire.
+    :initform nil :accessor trace-pre)
+   (trace-post
+    ;; STDP : une trace par neurone (0..1), memoire temporaire.
+    :initform nil :accessor trace-post)
+   (entree-precedente
+    ;; STDP, detection :MONTEE : l'entree de la trame precedente.
+    :initform nil :accessor entree-precedente))
   (:documentation "som"))
 
 ;; Naming an explicitly-named instance (binding SELF to NAME itself, cf.
@@ -139,6 +156,7 @@
 		    (- .25 (random .5)) 0) (net nr)))))
   (setf (winner self) (random size)
 	(max-error self) 0.0     ; nouveaux poids : l'echelle des erreurs repart de zero
+	(trace-pre self) nil (trace-post self) nil (entree-precedente self) nil
 	(input self) (coerce (make-list input :initial-element 0) 'vector)
 	(output self) (make-list input :initial-element 0))
   (values self))
@@ -215,7 +233,7 @@ c'est ce que lit le visualiseur (gui.lisp) et TRACE-ACTIVATION
 est tire une fois par composante, comme avant, et ajoute a la fois a
 l'activation et aux poids compares a l'entree. Les poids eux-memes, sans
 bruit, se lisent avec WEIGHTS."
-  (let* ((input (input ann))
+  (let* ((input (entree-comparee ann))   ; (INPUT ANN), ou sa trace (STDP :COMPARER :TRACE)
 	 (temp (or (temp ann) 0.0))
 	 (nnt (nth n (net ann)))
 	 (compared '())
@@ -282,9 +300,16 @@ gagnant) et faisait echouer LEARN."
       (gaussian-hat learn width grid-distance)))
 
 (defmethod learn ((ann som))
-  (let* ((input (input ann))
+  (let* ((impulsions (when (stdp ann) (stdp-avancer ann)))   ; STDP : traces avancees d'une trame
+	(input (entree-comparee ann))
 	(n (length (net ann)))
 	(winner (find-winner ann))
+	(reglages (stdp-reglages ann))
+	(remplace (and impulsions (eq (getf reglages :mode) :remplace)))
+	;; STDP : la carte ne repond qu'aux trames qui portent un evenement
+	(repond (and impulsions (or (eq (getf reglages :reponse) :toujours)
+				    (some #'plusp impulsions))))
+	(profils '())
 	(radius (radius ann))
 	(learn (learn-fact ann))
 	(topos (topology ann))
@@ -318,13 +343,180 @@ gagnant) et faisait echouer LEARN."
 			      (funcall (grid-distance ann) voisin coord-w
 				       :side side :lattice lattice :boundary boundary))))
             (setf (distance vn) error)
-	    (dotimes (i (length input))
-	      (let ((synapse (nth i (net vn))))
-		(setf (cadr synapse)
-		      (+ (cadr synapse) (* correction (- (elt input i) (cadr synapse)))))))))
+	    ;; STDP : le neurone repond avec l'intensite du voisinage (1 pour
+	    ;; le gagnant), la meme gaussienne a un taux 1
+	    (when repond
+	      (let ((h (neighbourhood-correction
+			1.0 (neighbourhood-width ann error)
+			(funcall (grid-distance ann) voisin coord-w
+				 :side side :lattice lattice :boundary boundary))))
+		(when (> h 1e-3) (push (cons k h) profils))))
+	    (unless remplace
+	      (dotimes (i (length input))
+		(let ((synapse (nth i (net vn))))
+		  (setf (cadr synapse)
+			(+ (cadr synapse) (* correction (- (elt input i) (cadr synapse))))))))))
+    (when impulsions (stdp-appliquer ann impulsions profils))
     (setf (current-error ann) (cadr winner))  ;; distance du gagnant, homogeneite avec mlp/perceptron
     (setf (epoch ann) (1+ (epoch ann)))
     (values ann)))  ;; le som appris, pour pouvoir le reinjecter dans une fonction
+
+;;*******************************************
+;;********* STDP ****************************
+;;*******************************************
+;;
+;; Plasticite dependant du temps des impulsions (Markram et al. 1997 ; Bi et
+;; Poo 1998) sur les synapses d'entree de la carte. Une synapse est renforcee
+;; quand son entree precede la reponse du neurone (elle a pu y contribuer),
+;; affaiblie quand elle la suit, d'autant moins que l'ecart est grand.
+;; Calculee en ligne avec deux traces (Song, Miller et Abbott 2000), une trame
+;; = un appel de LEARN, de duree :PAS-TEMPS :
+;;   - trace presynaptique x_i, une par canal : multipliee par
+;;     exp(-dt/tau+) a chaque trame, portee vers 1 par une impulsion
+;;     d'entree s_i (x <- x + s (1 - x)) ;
+;;   - trace postsynaptique y_k, une par neurone : multipliee par
+;;     exp(-dt/tau-), portee a h_k quand le neurone repond ;
+;;   - une impulsion d'entree s_i affaiblit w_ki de chaque neurone selon sa
+;;     trace : dw = - lf a- y_k s_i (w - wmin) (l'entree suit la reponse) ;
+;;   - un neurone qui repond renforce w_ki selon la trace de l'entree :
+;;     dw = + lf a+ h_k x_i (wmax - w) (l'entree precede la reponse, ou
+;;     arrive dans la meme trame : elle a pu la causer).
+;; lf = LEARN-FACT (donc LEARN-SCHEDULE s'applique aussi). Bornes douces
+;; (wmax - w, w - wmin) : les poids restent dans :BORNES. La reponse h_k est
+;; celle du voisinage de LEARN : 1 pour le gagnant, la gaussienne de RADIUS
+;; pour ses voisins (le "gagnant prend tout" de Masquelier et Thorpe 2007,
+;; avec la topologie de la carte en plus).
+;;
+;; Les entrees de neuromuse sont des trames de valeurs, pas des impulsions :
+;; :DETECTION dit ce qui fait impulsion. Et un neurone de la carte n'integre
+;; rien dans le temps : avec :COMPARER :TRACE, il compare ses poids a la trace
+;; presynaptique plutot qu'a l'entree de la trame, et voit donc l'ordre des
+;; evenements recents (FIND-WINNER et LEARN, via ENTREE-COMPAREE). Pour
+;; reconnaitre sans apprendre en suivant les traces : STDP-ECOUTER.
+
+(defparameter *stdp-defaut*
+  '(:a+ 1.0 :a- 1.05 :tau+ 0.02 :tau- 0.02 :pas-temps 0.01
+    :seuil 0.5 :detection :niveau :mode :ajoute :comparer :entree :reponse :evenement :bornes (0.0 1.0))
+  "Reglages de la STDP d'une SOM (slot STDP) :
+  :A+ :A-      amplitudes relatives du renforcement et de l'affaiblissement,
+               multipliees par LEARN-FACT ; a- un peu plus grand que a+, comme
+               chez Song et al. (2000), pour que des entrees sans rapport
+               avec la reponse s'affaiblissent en moyenne ;
+  :TAU+ :TAU-  constantes de temps des traces pre et post, en secondes ;
+  :PAS-TEMPS   duree d'une trame (un appel de LEARN), en secondes ;
+  :DETECTION   ce qui fait impulsion sur un canal d'entree :
+               :NIVEAU     valeur >= :SEUIL (des evenements 0/1 : notes,
+                           attaques, contacts) ;
+               :MONTEE     franchissement de :SEUIL vers le haut (un
+                           signal continu : une impulsion a chaque attaque) ;
+               :ANALOGIQUE la valeur elle-meme, ramenee a 0..1 (impulsion
+                           graduee, pour des bandes ou des intensites) ;
+  :MODE        :AJOUTE (la regle de Kohonen, puis la STDP) ou :REMPLACE
+               (la STDP seule) ;
+  :COMPARER    :ENTREE (l'entree de la trame, comme sans STDP) ou :TRACE (la
+               trace presynaptique : la carte voit l'ordre recent) ;
+  :REPONSE     :EVENEMENT (le gagnant et ses voisins ne repondent, pour la
+               STDP, que dans une trame qui porte une impulsion d'entree : une
+               carte designe un gagnant a chaque trame, meme en silence) ou
+               :TOUJOURS ;
+  :BORNES      (wmin wmax) des poids.")
+
+(defun stdp-reglages (ann)
+  "Les reglages STDP de ANN, complets (*STDP-DEFAUT* pour ceux qui manquent),
+NIL sans STDP. Un reglage inconnu est une erreur."
+  (let ((s (stdp ann)))
+    (when s
+      (when (consp s)
+        (loop for k in s by #'cddr
+              unless (member k *stdp-defaut*)
+                do (error "~S : reglage STDP inconnu ~S (connus : ~{~S~^ ~})." ann k
+                          (loop for d in *stdp-defaut* by #'cddr collect d))))
+      (append (when (consp s) s) *stdp-defaut*))))
+
+(defun oublier-stdp (ann)
+  "Remet a zero les traces STDP de ANN (entre deux sequences, comme CLEAR
+pour un mlp ; les poids restent). Rend ANN."
+  (setf (trace-pre ann) nil (trace-post ann) nil (entree-precedente ann) nil)
+  ann)
+
+(defun impulsions-pre (x precedente seuil detection)
+  "L'impulsion (0..1) de chaque canal de l'entree X, selon DETECTION (cf.
+*STDP-DEFAUT*) ; PRECEDENTE : l'entree de la trame d'avant."
+  (ecase detection
+    (:niveau (map 'list (lambda (xi) (if (>= xi seuil) 1.0 0.0)) x))
+    (:montee (map 'list (lambda (xi xp) (if (and (>= xi seuil) (< xp seuil)) 1.0 0.0)) x precedente))
+    (:analogique (map 'list (lambda (xi) (max 0.0 (min 1.0 (float xi)))) x))))
+
+(defun stdp-avancer (ann)
+  "Avance les traces STDP de ANN d'une trame : les deux decroissent, puis
+les impulsions de (INPUT ANN) portent les traces presynaptiques. Rend ces
+impulsions (une liste, 0..1 par canal). Appelee par LEARN et STDP-ECOUTER."
+  (let* ((r (stdp-reglages ann))
+	 (x (input ann))
+	 (n (length x))
+	 (dt (getf r :pas-temps))
+	 (dpre (exp (- (/ dt (getf r :tau+)))))
+	 (dpost (exp (- (/ dt (getf r :tau-))))))
+    (check-shape ann :input x)
+    (unless (= (length (trace-pre ann)) n)
+      (setf (trace-pre ann) (make-list n :initial-element 0.0)
+	    (entree-precedente ann) (make-list n :initial-element 0.0)))
+    (unless (= (length (trace-post ann)) (length (net ann)))
+      (setf (trace-post ann) (make-list (length (net ann)) :initial-element 0.0)))
+    (let ((s (impulsions-pre x (entree-precedente ann) (getf r :seuil) (getf r :detection))))
+      (setf (trace-post ann) (mapcar (lambda (y) (* y dpost)) (trace-post ann))
+	    (trace-pre ann) (mapcar (lambda (tr si) (let ((tr (* tr dpre))) (+ tr (* si (- 1 tr)))))
+				    (trace-pre ann) s)
+	    (entree-precedente ann) (coerce x 'list))
+      s)))
+
+(defun entree-comparee (ann)
+  "Ce que les neurones de ANN comparent a leurs poids : (INPUT ANN), ou la
+trace presynaptique avec la STDP :COMPARER :TRACE (une fois les traces
+avancees)."
+  (let ((s (stdp ann)))
+    (if (and (consp s) (eq (getf s :comparer) :trace) (trace-pre ann))
+	(trace-pre ann)
+	(input ann))))
+
+(defun stdp-appliquer (ann impulsions profils)
+  "Les changements STDP des poids d'entree de ANN pour une trame :
+IMPULSIONS, celles de l'entree (STDP-AVANCER) ; PROFILS, les neurones qui
+repondent, (indice . intensite). Puis la trace postsynaptique de ces
+neurones."
+  (let* ((r (stdp-reglages ann))
+	 (lf (learn-fact ann))
+	 (a+ (* lf (getf r :a+)))
+	 (a- (* lf (getf r :a-)))
+	 (wmin (first (getf r :bornes)))
+	 (wmax (second (getf r :bornes))))
+    ;; affaiblissement : l'entree arrive apres la reponse (trace post d'avant
+    ;; cette trame)
+    (when (some #'plusp impulsions)
+      (loop for neurone in (net ann)
+	    for y in (trace-post ann)
+	    when (plusp y)
+	      do (loop for synapse in (net neurone)
+		       for si in impulsions
+		       when (plusp si)
+			 do (decf (cadr synapse) (* a- y si (- (cadr synapse) wmin))))))
+    ;; renforcement : l'entree precede la reponse, ou l'accompagne
+    (loop for (k . h) in profils
+	  do (loop for synapse in (net (nth k (net ann)))
+		   for xi in (trace-pre ann)
+		   when (plusp xi)
+		     do (incf (cadr synapse) (* a+ h xi (- wmax (cadr synapse))))))
+    (loop for (k . h) in profils
+	  do (setf (nth k (trace-post ann)) (max h (nth k (trace-post ann)))))
+    ann))
+
+(defun stdp-ecouter (ann)
+  "Une trame sans apprendre : avance les traces STDP de ANN (s'il en a) et
+rend son gagnant (FIND-WINNER), compare a la trace avec :COMPARER :TRACE.
+A utiliser a la place de FIND-WINNER pour reconnaitre un flux avec une carte
+apprise ainsi."
+  (when (stdp ann) (stdp-avancer ann))
+  (find-winner ann))
 
 (defmethod edges ((self som))
   "Les arcs de SELF : ceux de chaque neurone de (net self), cf. EDGES sur
