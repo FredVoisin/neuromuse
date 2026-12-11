@@ -342,7 +342,17 @@
       (trame m #(0 0))
       (stdp-appliquer m (trame m #(1 0)) '())
       (is (first (weights (first (net m)))) (- 0.5 (* 1.05 0.5 (exp -1.0))) "post puis pre : w - a- exp(-dt/tau-) (w - wmin)"
-          :test (lambda (a b) (< (abs (- a b)) 1e-5)))))
+          :test (lambda (a b) (< (abs (- a b)) 1e-5))))
+    ;; regle additive : sans les facteurs (wmax - w), (w - wmin)
+    (let ((m (carte-un-neurone)))
+      (setf (stdp m) '(:mode :remplace :regle :additive))
+      (trame m #(1 0)) (trame m #(0 0)) (trame m #(0 0))
+      (stdp-appliquer m '(0.0 0.0) '((0 . 1.0)))
+      (is (first (weights (first (net m)))) (+ 0.5 (exp -1.0)) "additive, pre puis post : w + a+ exp(-dt/tau+)"
+          :test (lambda (a b) (< (abs (- a b)) 1e-5)))
+      (trame m #(0 0)) (stdp-appliquer m '(0.0 0.0) '((0 . 1.0)))
+      (dotimes (i 3) (stdp-appliquer m (trame m #(1 0)) '()))
+      (is (first (weights (first (net m)))) 0.0 "additive : le poids est ecrete a wmin" :test #'=)))
   (is-error (stdp-reglages (make-instance 'som :size 4 :input 2 :stdp '(:tau 0.02))) 'error "reglage STDP inconnu refuse")
   ;; deux sequences des memes evenements dans deux ordres : la carte qui
   ;; compare a la trace les distingue, pas celle qui compare a l'entree

@@ -401,7 +401,8 @@ gagnant) et faisait echouer LEARN."
 ;;     dw = + lf a+ h_k x_i (wmax - w) (l'entree precede la reponse, ou
 ;;     arrive dans la meme trame : elle a pu la causer).
 ;; lf = LEARN-FACT (donc LEARN-SCHEDULE s'applique aussi). Bornes douces
-;; (wmax - w, w - wmin) : les poids restent dans :BORNES. La reponse h_k est
+;; (wmax - w, w - wmin) : les poids restent dans :BORNES ; avec :REGLE
+;; :ADDITIVE, sans ces facteurs, les poids ecretes aux bornes. La reponse h_k est
 ;; celle du voisinage de LEARN : 1 pour le gagnant, la gaussienne de RADIUS
 ;; pour ses voisins (le "gagnant prend tout" de Masquelier et Thorpe 2007,
 ;; avec la topologie de la carte en plus).
@@ -431,7 +432,7 @@ gagnant) et faisait echouer LEARN."
 (defparameter *stdp-defaut*
   '(:a+ 1.0 :a- 1.05 :tau+ 0.02 :tau- 0.02 :pas-temps 0.01
     :seuil 0.5 :detection :niveau :mode :ajoute :comparer :entree :reponse :evenement :bornes (0.0 1.0)
-    :tau-m 0.02 :seuil-tir 1.0 :adaptation 0.1 :tau-seuil 1.0 :somme-poids nil)
+    :tau-m 0.02 :seuil-tir 1.0 :adaptation 0.1 :tau-seuil 1.0 :somme-poids nil :regle :multiplicative)
   "Reglages de la STDP d'une SOM (slot STDP) :
   :A+ :A-      amplitudes relatives du renforcement et de l'affaiblissement,
                multipliees par LEARN-FACT ; a- un peu plus grand que a+, comme
@@ -456,6 +457,11 @@ gagnant) et faisait echouer LEARN."
                :TOUJOURS, ou :POTENTIEL (integre-et-tire : seul le neurone
                dont le potentiel franchit son seuil repond, cf. plus haut) ;
   :BORNES      (wmin wmax) des poids ;
+  :REGLE       :MULTIPLICATIVE (bornes douces : dw proportionnel a wmax - w ou
+               w - wmin, poids unimodaux, sans competition entre synapses ;
+               van Rossum et al. 2000) ou :ADDITIVE (dw = lf a+- trace, poids
+               ecretes aux bornes : competition, poids bimodaux ; Song et al.
+               2000, Masquelier et Thorpe 2007) ;
   et pour :REPONSE :POTENTIEL :
   :TAU-M       constante de temps du potentiel de membrane, en secondes ;
   :SEUIL-TIR   seuil de tir, dans les unites de sum_i w_ki s_i ;
@@ -533,7 +539,8 @@ neurones."
 	 (a+ (* lf (getf r :a+)))
 	 (a- (* lf (getf r :a-)))
 	 (wmin (first (getf r :bornes)))
-	 (wmax (second (getf r :bornes))))
+	 (wmax (second (getf r :bornes)))
+	 (additive (eq (getf r :regle) :additive)))
     ;; affaiblissement : l'entree arrive apres la reponse (trace post d'avant
     ;; cette trame)
     (when (some #'plusp impulsions)
@@ -543,13 +550,19 @@ neurones."
 	      do (loop for synapse in (net neurone)
 		       for si in impulsions
 		       when (plusp si)
-			 do (decf (cadr synapse) (* a- y si (- (cadr synapse) wmin))))))
+			 do (setf (cadr synapse)
+				  (if additive
+				      (max wmin (- (cadr synapse) (* a- y si)))
+				      (- (cadr synapse) (* a- y si (- (cadr synapse) wmin))))))))
     ;; renforcement : l'entree precede la reponse, ou l'accompagne
     (loop for (k . h) in profils
 	  do (loop for synapse in (net (nth k (net ann)))
 		   for xi in (trace-pre ann)
 		   when (plusp xi)
-		     do (incf (cadr synapse) (* a+ h xi (- wmax (cadr synapse))))))
+		     do (setf (cadr synapse)
+			      (if additive
+				  (min wmax (+ (cadr synapse) (* a+ h xi)))
+				  (+ (cadr synapse) (* a+ h xi (- wmax (cadr synapse))))))))
     (loop for (k . h) in profils
 	  do (setf (nth k (trace-post ann)) (max h (nth k (trace-post ann)))))
     (let ((somme (getf r :somme-poids)))

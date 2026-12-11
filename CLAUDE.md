@@ -63,7 +63,7 @@ distance options (`'euclidian` default vs `'neuromuse-distance`) and `learn` (no
 neighbourhood width, zero-error case, grid metrics and topologies — torus, hexagonal grid —, cosine), and the
 associative memories (Dec. 2026: `hopfield-creux` small-world wiring, perceptron-rule capacity and noise correction,
 directed edges; `hopfield-moderne` capacity; `hopfield-sequence` replay; `hopfield-boltzmann` at T = 0 and T = 2,
-`energie`; `hopfield-continu` fixed points and completion; som STDP (rule against exp(-dt/tau), order discrimination, save; integrate-and-fire response); Dec. 2026: `lenet` geometry, finite-difference gradient
+`energie`; `hopfield-continu` fixed points and completion; som STDP (rule against exp(-dt/tau), additive rule and clipping, order discrimination, save; integrate-and-fire response); Dec. 2026: `lenet` geometry, finite-difference gradient
 checks, gesture recognition, save/reload, and `neocognitron` shift invariance). It's wired up
 via a second system, `neuromuse-test`, defined at the bottom of `neuromuse.asd`
 (`:depends-on (:neuromuse :prove)`, loads `tests/neuromuse.lisp`) and referenced from `neuromuse`'s
@@ -310,7 +310,13 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   (homeostasis; `seuils-adaptes`, written by `save`); `:somme-poids` renormalizes each neuron's weight sum;
   `stdp-ecouter` then returns the firing neuron or nil (thresholds frozen). INIT's weights are +-0.25: set them
   positive first. Note u = w . (leaky trace of the impulses): the same order information as `:comparer :trace`, read
-  by a dot product and a threshold instead of a distance. Measured (tests): rule exact against exp(-dt/tau); two orders of the same 4 events (0 1 2 3 / 3 2 1 0) get
+  by a dot product and a threshold instead of a distance. `:regle` (Dec. 2026): `:multiplicative` (default, soft bounds: dw
+  proportional to wmax - w / w - wmin; unimodal weights, no competition between synapses, van Rossum et al. 2000) or
+  `:additive` (dw = lf a+- trace, clipped to `:bornes`: competition, bimodal weights, Song et al. 2000). Measured on a
+  monophonic motif hidden in noise (one channel per pitch, one integrate-and-fire neuron): multiplicative drives all
+  weights to ~0.6, additive keeps a bimodal set but zeroes most of the motif's channels (probably because a pitch that
+  both precedes and follows the spike within the motif is depressed at least as much as potentiated); neither makes
+  the neuron selective. Measured (tests): rule exact against exp(-dt/tau); two orders of the same 4 events (0 1 2 3 / 3 2 1 0) get
   distinct winners with `:comparer :trace` (0/4 shared over 3 seeds, 4/4 without STDP), and the winner of an event
   weighs the channel before it more than the one after it (0.79 vs 0.10 for every seed; Kohonen on the trace alone: 0.51-0.59 vs 0.16-0.38).
   `error-scaling` sets the neighbourhood Gaussian's width in `learn` (`neighbourhood-width`):
