@@ -126,8 +126,9 @@ tout le reste opere sur IT."
 			  :if-exists :supersede
 			  :if-does-not-exist :create)
     (format stream "(in-package :neuromuse)~%")
-    (format stream "(let ((it (make-instance 'som :name '~S :size ~D :input ~D)))~%"
-	    (name self) (length (net self)) (length (input self)))
+    ;; la classe reelle (SOM ou une sous-classe, comme RSOM), pas toujours 'SOM
+    (format stream "(let ((it (make-instance '~S :name '~S :size ~D :input ~D)))~%"
+	    (class-name (class-of self)) (name self) (length (net self)) (length (input self)))
     (format stream "  (setf (topology it) '~S (radius it) ~S (learn-fact it) ~S~%        (temp it) ~S (net-temp it) ~S (distance it) '~S (grid-distance it) '~S (epoch it) ~D~%        (error-scaling it) ~S (max-error it) ~S)~%"
 	    (topology self) (radius self) (learn-fact self)
 	    (temp self) (net-temp self) (distance self) (grid-distance self) (epoch self)
@@ -139,6 +140,8 @@ tout le reste opere sur IT."
           (format stream "  (setf (neighbourhood it) #'~S)~%" fname))))
     (when (stdp self)
       (format stream "  (setf (stdp it) '~S)~%" (stdp self)))
+    (when (typep self 'rsom)          ; sa memoire (les y) n'est pas ecrite, comme les traces STDP
+      (format stream "  (setf (fuite it) ~S)~%" (fuite self)))
     (when (seuils-adaptes self)
       (format stream "  (setf (seuils-adaptes it) '~S)~%" (seuils-adaptes self)))
     (dolist (n (net self))

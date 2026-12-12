@@ -19,6 +19,7 @@
 		 (:file "auto-assoc")
 		 (:file "som")
 		 (:file "rosom")
+		 (:file "rsom")
 		 (:file "transformer")
 		 (:file "cnn")
 		 (:file "midi")

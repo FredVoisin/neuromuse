@@ -66,7 +66,11 @@
     ;;   :boundary :bounded (defaut) ou :torus (bords opposes recolles ; cote
     ;;             pair exige pour une grille hexagonale).
     ;; Exemple : '(144 2 :lattice :hex :boundary :torus).
-    :initform '(euclidian 2) :initarg :topology :accessor topology :type list)
+    ;; (LIST ...) et non '(EUCLIDIAN 2) : une liste neuve par instance. La
+    ;; litterale etait partagee par toutes les SOM, et INIT de ROSOM la
+    ;; modifiait en place : apres un ROSOM de 9 cellules, toute nouvelle SOM
+    ;; avait une grille de dimension 9 (corrige en Dec. 2026).
+    :initform (list 'euclidian 2) :initarg :topology :accessor topology :type list)
    (temp
     :initform 0.0 :initarg :temp :accessor temp :type number)
    (error-scaling

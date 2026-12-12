@@ -27,6 +27,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |
 | [som-distances.md](som-distances.md) | SOM distances, neighbourhood and grid topologies: the October 2026 changes | FR | 2026-10-05 | 2026-10-20 |
 | [auto-assoc-exemples.md](auto-assoc-exemples.md) | Auto-associative memory, and its use on stage in 2001 (*L'Écarlate*) | EN | 2026-10-01 | 2026-10-01 |
+| [rosom-et-rsom.md](rosom-et-rsom.md) | *Cartes auto-organisatrices récurrentes* : the three `rosom` models (`:cirm-2004`, `:kaipainen-2003`, `:kaipainen-1997`) and the `rsom`, what changes from one to the other, the December 2026 fixes, measurements, and what remains to do | FR | 2026-12-12 | 2026-12-12 |
 | [memoires-associatives.md](memoires-associatives.md) | *Mémoires associatives* : `auto-assoc`, Hopfield and five new variants (sparse, sequence, modern, Boltzmann, continuous), their common parent class, and how a continuous Hopfield is trained | FR | 2026-12-04 | 2026-12-04 |
 
 ## Input, output, real time

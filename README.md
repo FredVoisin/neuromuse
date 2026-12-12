@@ -170,7 +170,8 @@ program can generate and mutate it.
 | Class | File | Derives from | What it is |
 |---|---|---|---|
 | `som` | `som.lisp` | `ann` | Kohonen map: square or hexagonal grid, bounded or toroidal, several input-space and grid distances ([examples](doc/SOM-exemples.md), [distances](doc/som-distances.md)) |
-| `rosom` | `rosom.lisp` | `som` | Recurrent oscillatory SOM (Kaipainen & Ilmonen 2003): a content map and a context map whose winners synchronize over time |
+| `rosom` | `rosom.lisp` | `som` | Recurrent oscillatory SOM (Kaipainen & Ilmonen 2003): a content map and a context map whose winners synchronize over time; `:model :kaipainen-2003` normalizes inputs, context and weights to unit length with a response (1 - d/2)^rho, as Hynna & Kaipainen describe the 2003 ROSOM; `:model :kaipainen-1997` follows Kaipainen, Papadopoulos & Karhu 1997 (partly validated: with noise on the weights it entrains toward the data period) |
+| `rsom` | `rsom.lisp` | `som` | Recurrent SOM (Varsta et al. 1997, Koskela et al.): each cell integrates its difference to the input with a leak, so a cell stands for a recent past rather than a single frame; leak 1 is the plain `som` ([doc](doc/rosom-et-rsom.md) for both, in French) |
 
 `som` also has optional modes on the same class: STDP on its input synapses (multiplicative or additive rule),
 comparison of the weights with a trace of past inputs (the map sees the order of recent events), and

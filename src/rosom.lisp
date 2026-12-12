@@ -22,7 +22,51 @@
    (temp-som :initform 0.0 :initarg :temp-som :accessor temp-som :type number)
    (temp-rosom :initform 0.0 :initarg :temp-rosom :accessor temp-rosom :type number)
    (content-on :initform 1 :initarg :content-on :accessor content-on :type number)
-   (context-on :initform 1 :initarg :context-on :accessor context-on :type number))
+   (context-on :initform 1 :initarg :context-on :accessor context-on :type number)
+   ;; Le modele (Dec. 2026) :
+   ;;  :CIRM-2004 (defaut, inchange) -- le ROSOM ecrit au CIRM en 2004 ;
+   ;;  :KAIPAINEN-2003 -- le meme, avec la fonction de transfert du ROSOM de
+   ;;    Kaipainen & Ilmonen 2003 telle que la decrivent Hynna & Kaipainen
+   ;;    ("Activation-Based Recursive Self-Organizing Maps", TF1, "essentially
+   ;;    the same as that used in the ROSOM model of [11], minus the oscillatory
+   ;;    component") : reponse (1 - |v - w|/2)^rho, v et w ramenes a une longueur
+   ;;    de 1 (section "Le ROSOM de 2003" plus bas) ;
+   ;;  :KAIPAINEN-1997 -- celui de Kaipainen, Papadopoulos & Karhu, MAICS-97,
+   ;;    p. 35-40 (section "Le ROSOM de 1997" plus bas). Les slots qui suivent ne
+   ;;    servent qu'a :KAIPAINEN-1997 ; les parametres entre parentheses sont ceux
+   ;;    de l'article.
+   (model :initform :cirm-2004 :initarg :model :accessor model)
+   (poids-contexte :initform 0.5 :initarg :poids-contexte :accessor poids-contexte
+                   :documentation "gamma : poids des etats reinjectes face a l'entree (50 %).")
+   (drive :initform 1.0 :initarg :drive :accessor drive
+          :documentation "epsilon : exposant de l'etat S dans le choix du gagnant, R S^epsilon.")
+   (amplitude-etat :initform 2.0 :initarg :amplitude-etat :accessor amplitude-etat
+                   :documentation "a : amplitude de l'oscillation de S (2).")
+   (decroissance-etat :initform 4 :initarg :decroissance-etat :accessor decroissance-etat
+                      :documentation "Q : profil de la remontee de S apres une victoire (4).")
+   (tau-age :initform 0.0 :initarg :tau-age :accessor tau-age
+            :documentation "tau : l'age du gagnant redescend a tau x AGE-OPTIMAL (0).")
+   (age-optimal :initform 1.0 :initarg :age-optimal :accessor age-optimal
+                :documentation "A_K : age de disponibilite optimale, en cycles (1).")
+   (vitesse-cadence :initform 0.1 :initarg :vitesse-cadence :accessor vitesse-cadence
+                    :documentation "eta : vitesse d'adaptation de la cadence (non donnee).")
+   (inertie-erreur :initform 0.99 :initarg :inertie-erreur :accessor inertie-erreur
+                   :documentation "Theta : lissage de l'erreur des gagnants (.99).")
+   (normalisation :initform :somme :initarg :normalisation :accessor normalisation
+                  :documentation "Normalisation de l'entree x et des etats S avant concatenation (l'article
+dit seulement \"normalized\") : :SOMME (chaque partie divisee par sa somme : les deux
+pesent autant dans la distance, a gamma pres), :MAX (divisee par son maximum),
+NIL (x telle quelle, S divise par son maximum).")
+   (bruit-poids :initform 0.0 :initarg :bruit-poids :accessor bruit-poids
+                :documentation "v : bruit blanc dans [-v, v] ajoute aux poids a chaque pas.")
+   (duree-cycle :initform 20 :initarg :duree-cycle :accessor duree-cycle
+                :documentation "Duree initiale d'un cycle, en pas : INIT met la cadence a 1/DUREE-CYCLE.")
+   ;; etat du modele de 1997, remis a zero par INIT
+   (cadence :initform 0.05 :accessor cadence
+            :documentation "T : vieillissement d'un pas, en cycles ; 1/T = duree du cycle en pas.")
+   (ages :initform nil :accessor ages :documentation "A_j, en cycles.")
+   (etats :initform nil :accessor etats :documentation "S_j au pas precedent (1 au depart).")
+   (erreur-lissee :initform 1.0 :accessor erreur-lissee :documentation "e : erreur lissee des gagnants."))
    (:documentation "rosom: recurrent oscillatory self-organising map")
    )
 
@@ -45,6 +89,9 @@
   (format stream "<ROSOM ~S>" (name self) ))
 
 (defmethod init ((self rosom) &key (input 8) (size 16))
+   ;; copie avant les SETF en place ci-dessous : la topologie peut etre une
+   ;; liste partagee (l'initform de SOM, ou une litterale passee par :TOPOLOGY)
+   (setf (topology self) (copy-list (topology self)))
    (if input (setf (car (topology self)) input)
      (setf input (car (topology self))))
    (if size (setf (cadr (topology self)) size)
@@ -77,7 +124,19 @@
 	 (output self) (make-list input :initial-element 0)
 	 (input-context self) (loop for i from 0 to (1- size) collect (list 1 1 1))
 	 (epoch self) 0)
+  (reinitialiser-rosom-1997 self)
   (values self))
+
+(defun reinitialiser-rosom-1997 (self)
+  "Etat initial du modele de 1997 : S_j = 1 partout (aucune cellule avantagee),
+ages a AGE-OPTIMAL, cadence 1/DUREE-CYCLE, erreur lissee 1. Sans effet sur
+:CIRM-2004, qui ne lit pas ces slots."
+  (let ((k (cadr (topology self))))
+    (setf (etats self) (make-list k :initial-element 1.0)
+          (ages self) (make-list k :initial-element (float (age-optimal self)))
+          (cadence self) (/ 1.0 (duree-cycle self))
+          (erreur-lissee self) 1.0))
+  self)
 
 (defun conteur (winner rosom)
   (let ((size (length (car (net rosom)))))
@@ -138,6 +197,25 @@ longueur des synapses comme SOM, puisque (net self) est
 ;; la SOM, cf. NEUROMUSE-DISTANCE) sans le contexte, quand LEARN prenait la
 ;; reponse ci-dessous : les deux pouvaient designer deux cellules differentes
 ;; pour la meme entree.
+;;;; Le ROSOM de 2003 (MODEL :KAIPAINEN-2003). Hynna & Kaipainen (eq. 1-3 et
+;;;; tableau 1) : reponse = reponse de contenu x reponse de contexte, chacune
+;;;; TF1 = (1 - |v - w|/2)^rho, ou v (l'entree, ou le contexte) et w (les poids)
+;;;; sont de longueur 1 ; rho = CONTENT-ON (alpha) et CONTEXT-ON (beta). Deux
+;;;; vecteurs de longueur 1 sont a moins de 2 l'un de l'autre : la reponse reste
+;;;; dans [0, 1], sans jamais changer de signe -- ce qui manquait au code de 2004,
+;;;; ou la distance n'etait ni normalisee ni divisee par 2 et depassait 1 des que
+;;;; la dimension grandissait. Ici : entree et contexte ramenes a 1 avant le calcul,
+;;;; les poids ramenes a 1 pour la distance seulement, et l'apprentissage tire les
+;;;; poids vers l'entree et le contexte normalises (ils restent donc pres de la
+;;;; sphere). Tout le reste est le code de 2004 : le facteur (1 - 1/A), le
+;;;; contexte min(1, A/Z), les periodes et leur synchronisation -- la composante
+;;;; oscillante de 2003 n'est pas decrite par Hynna & Kaipainen.
+
+(defun vecteur-unite (v)
+  "V divise par sa norme euclidienne, en vecteur ; V nul reste nul."
+  (let ((n (sqrt (reduce #'+ (map 'list (lambda (x) (* x x)) v)))))
+    (map 'vector (lambda (x) (if (plusp n) (/ x n) x)) v)))
+
 (defun rosom-gagnant (rosom)
   "Cellule gagnante du ROSOM pour (INPUT ROSOM) et son contexte courant, sans
 rien modifier. Reponse de la cellule k :
@@ -149,12 +227,23 @@ superieures a 1 donnaient un produit positif, et une cellule loin de l'entree
 sur les deux cartes pouvait gagner. Quand aucune reponse n'est positive (au
 premier pas, ou des distances toutes superieures a 1), la cellule la plus proche
 de l'entree, tiree au hasard seulement entre ex aequo exacts -- au lieu d'une
-cellule tiree au hasard parmi toutes. Rend (values k reponse)."
-  (let* ((input (input rosom))
+cellule tiree au hasard parmi toutes. Rend (values k reponse).
+Pour :KAIPAINEN-2003, d = |v - w|/2 sur des vecteurs de longueur 1 (voir plus
+haut) ; pour :KAIPAINEN-1997, voir ROSOM-1997-GAGNANT."
+  (when (eq (model rosom) :kaipainen-1997)
+    (multiple-value-bind (k score) (rosom-1997-gagnant rosom)
+      (return-from rosom-gagnant (values k score))))
+  (let* ((k2003 (eq (model rosom) :kaipainen-2003))
+         (input (if k2003 (vecteur-unite (input rosom)) (input rosom)))
          (n (cadr (topology rosom)))
          (w-som (car (net rosom)))
          (w-rosom (cadr (net rosom)))
-         (context (coerce (loop for c in (input-context rosom) collect (third c)) 'vector))
+         (context (let ((c (coerce (loop for c in (input-context rosom) collect (third c)) 'vector)))
+                    (if k2003 (vecteur-unite c) c)))
+         ;; :KAIPAINEN-2003 : |v - w|/2 sur des vecteurs de longueur 1 ; sinon |v - w|
+         (dist (if k2003
+                   (lambda (w v) (/ (euclidian (vecteur-unite w) v) 2))
+                   #'euclidian))
          (temp-som (temp-som rosom))
          (temp-rosom (temp-rosom rosom))
          (content-on (content-on rosom))
@@ -163,10 +252,10 @@ cellule tiree au hasard parmi toutes. Rend (values k reponse)."
          (dmin nil)
          (proches '()))
     (loop for k from 0 to (1- n)
-          do (let* ((d (+ (euclidian (contentn w-som k) input)
+          do (let* ((d (+ (funcall dist (contentn w-som k) input)
                           (- (/ temp-som 2) (rand temp-som))))
                     (content-response (max 0 (- 1 d)))
-                    (context-response (max 0 (- 1 (+ (euclidian (contentn w-rosom k) context)
+                    (context-response (max 0 (- 1 (+ (funcall dist (contentn w-rosom k) context)
                                                      (- (/ temp-rosom 2) (rand temp-rosom))))))
                     (response (* (expt content-response content-on)
                                  (expt context-response context-on)
@@ -214,6 +303,8 @@ signature de SOM, sont ignores."
 ;; above, added for exactly this) back to the names the unchanged body
 ;; already uses, so the actual algorithm is untouched by the rename.
 (defmethod learn ((self rosom))
+  (when (eq (model self) :kaipainen-1997)
+    (return-from learn (rosom-1997-learn self)))
   (let ((input (input self))
         (rosom self)
         (radius (radius self))
@@ -238,6 +329,10 @@ signature de SOM, sont ignores."
 	  context (coerce
 		   (loop for c in (input-context rosom) collect (third c))
 		   'vector))
+    ;; :KAIPAINEN-2003 : les poids apprennent vers l'entree et le contexte normalises
+    (when (eq (model rosom) :kaipainen-2003)
+      (setf input (vecteur-unite input)
+            context (vecteur-unite context)))
     (setf winner (multiple-value-list (rosom-gagnant rosom)))
        (conteur (car winner) rosom)  ;;<---
        (setf (winner rosom) (car winner))
@@ -328,6 +423,137 @@ signature de SOM, sont ignores."
 		 (car winner)
 		 (mapcar #'(lambda (x) (if (< x max) 0 1)) winner-rep))))
        (values rosom))))  ;; le rosom appris (= self), pour pouvoir le reinjecter dans une fonction
+
+;;;; ------------------------------------------------------------------
+;;;; Le ROSOM de 1997 (MODEL :KAIPAINEN-1997)
+;;;;
+;;;; M. Kaipainen, P. Papadopoulos, P. Karhu, "Recurrent Oscillatory
+;;;; Self-organizing Map: Learning and Entrainment to Multiple Periodicities",
+;;;; MAICS-97 (AAAI), p. 35-40. Numeros d'equations de l'article.
+;;;;
+;;;; Une seule carte : son entree est U = (x, gamma S'), l'entree externe suivie
+;;;; des etats S de toutes les cellules au pas precedent, normalises (divises par
+;;;; leur maximum). Les poids de la cellule j sur x sont ceux du neurone j de la
+;;;; carte de contenu, ses poids sur le contexte ceux du neurone j de la carte de
+;;;; contexte : (net self) garde sa forme (contenu contexte).
+;;;;  (2) d_j = (1/(I+k)) sum_i |W_ij - U_i|   (R = Q = 1 : Manhattan normalisee)
+;;;;  (1) R_j = 1 - d_j                         (>= 0 si les entrees sont dans [0, 1])
+;;;;  (3) gagnant : max_j R_j S_j^epsilon       (S du pas precedent)
+;;;;  (4) S(A) = (1 + a (1/(1+|sin pi A|) - .75)/(1+A)) (1 - 1/(1+A)^Q) : maxima a
+;;;;      chaque cycle (A entier), le premier plus marque, amortis ; S(0) = 0.
+;;;;  (5-6) le gagnant reprend l'age tau A_K, les autres vieillissent de T
+;;;;  (7-8) T <- T - eta (1 - e) dT, dT = T (A_gagnant(n-1) - A_K) R_gagnant : une
+;;;;      seule cadence pour toute la carte ; un gagnant trop vieux la ralentit
+;;;;      (cycle plus long), trop jeune l'accelere
+;;;;      e <- Theta e + (1 - Theta) d_gagnant
+;;;;  (9-10) W += beta Q(j) (U - W) + N, Q = exp(-(D/sigma)^2), D distance sur la
+;;;;      grille, N uniforme dans [-v, v]. L'article imprime (W - U) : coquille,
+;;;;      les poids s'eloigneraient de l'entree. beta et sigma suivent l'erreur
+;;;;      (beta "a 5 % de l'erreur") : ici beta = LEARN-FACT x e, sigma = RADIUS x e.
+;;;; Ce que l'article ne donne pas, choisi ici : la normalisation de x et de S
+;;;; (slot NORMALISATION, :SOMME par defaut : gamma est alors un vrai equilibre ;
+;;;; divisees par leur maximum, les k etats pesaient k/I fois plus que l'entree),
+;;;; la borne de la cadence (]0, 1]), eta (VITESSE-CADENCE, 0.1), l'age initial (A_K : la premiere
+;;;; victoire ne change pas la cadence), e initial (1), sigma(e) et beta(e)
+;;;; lineaires. Sans reponse positive, la cellule la plus proche (R maximal),
+;;;; comme pour :CIRM-2004. Reconnaissance sans apprentissage : LEARN-FACT et
+;;;; VITESSE-CADENCE a 0 (ages et etats avancent toujours).
+;;;; Entrainement (doc/rosom-et-rsom.md, section 5) : sans bruit, la cadence se
+;;;; fige des que le cycle est un nombre entier de pas (chaque gagnant a alors
+;;;; exactement l'age A_K, et dT = 0) ; avec BRUIT-POIDS 0.01, l'experience de la
+;;;; figure 4 (36 cellules, 23 points) finit a des cycles de 22 a 29. La suite
+;;;; des gagnants a une periode de 1/T + 1 pas (eq. 3, 5, 6).
+
+(defun etat-rosom-1997 (age a q)
+  "S(A), equation (4) de Kaipainen et al. 1997."
+  (max 0.0 (* (+ 1 (* a (/ (- (/ 1 (+ 1 (abs (sin (* (coerce pi 'single-float) age))))) 0.75)
+                           (+ 1 age))))
+              (- 1 (/ 1 (expt (+ 1 age) q))))))
+
+(defun normaliser-rosom-1997 (v mode)
+  "V (une sequence de nombres >= 0) normalisee selon MODE (:SOMME, :MAX, NIL)."
+  (let ((m (case mode
+             (:somme (reduce #'+ v))
+             ((:max nil) (reduce #'max v)))))
+    (map 'list (lambda (x) (if (plusp m) (/ x m) x)) v)))
+
+(defun rosom-1997-entree (self)
+  "U = (x', gamma S'), en vecteur (normalisation : slot NORMALISATION)."
+  (let ((mode (normalisation self))
+        (g (poids-contexte self)))
+    (concatenate 'vector
+                 (if mode (normaliser-rosom-1997 (input self) mode) (input self))
+                 (mapcar (lambda (s) (* g s)) (normaliser-rosom-1997 (etats self) mode)))))
+
+(defun rosom-1997-distances (self u)
+  "d_j, equation (2) (Manhattan divisee par la dimension), pour chaque cellule."
+  (let ((dim (length u)) (i (length (input self))))
+    (loop for c in (car (net self)) for x in (cadr (net self))
+          collect (/ (+ (loop for syn in (net c) for k from 0
+                              sum (abs (- (cadr syn) (aref u k))))
+                        (loop for syn in (net x) for k from i
+                              sum (abs (- (cadr syn) (aref u k)))))
+                     dim))))
+
+(defun rosom-1997-gagnant (self &optional (u (rosom-1997-entree self)))
+  "Gagnant de l'equation (3) : (values k R_k S_k^epsilon d), sans rien modifier.
+Sans score positif, la cellule de R maximal (au hasard entre ex aequo exacts)."
+  (let* ((ds (rosom-1997-distances self u))
+         (eps (drive self))
+         (best -1) (score 0) (proches '()) (dmin nil))
+    (loop for d in ds for s in (etats self) for k from 0
+          do (let ((sc (* (max 0 (- 1 d)) (expt s eps))))
+               (when (> sc score) (setf best k score sc))
+               (cond ((or (null dmin) (< d dmin)) (setf dmin d proches (list k)))
+                     ((= d dmin) (push k proches)))))
+    (when (minusp best)
+      (setf best (if (rest proches)
+                     (nth (random (length proches)) (reverse proches))
+                     (first proches))
+            score 0))
+    (values best score (nth best ds))))
+
+(defun rosom-1997-learn (self)
+  "Un pas du ROSOM de 1997 : reconnaissance, entrainement de la cadence, ages et
+etats, poids. Range le gagnant dans WINNER ; rend SELF."
+  (check-shape self :input (input self))
+  (let* ((u (rosom-1997-entree self))
+         (n (cadr (topology self))))
+    (multiple-value-bind (g score d) (rosom-1997-gagnant self u)
+      (declare (ignore score))
+      (let* ((r (- 1 d))
+             (theta (inertie-erreur self))
+             (e (setf (erreur-lissee self) (+ (* theta (erreur-lissee self)) (* (- 1 theta) d))))
+             (t-avant (cadence self))
+             (a-k (age-optimal self))
+             (dt (* t-avant (- (nth g (ages self)) a-k) r)))
+        ;; (7-8) cadence, bornee a ]0, 1] : un cycle d'au moins un pas (un ETA trop
+        ;; grand la faisait changer de signe)
+        (setf (cadence self) (min 1.0 (max 1e-4 (- t-avant (* (vitesse-cadence self) (- 1 e) dt)))))
+        ;; (5-6) ages, puis etats
+        (setf (ages self) (loop for a in (ages self) for k from 0
+                                collect (if (= k g) (* (tau-age self) a-k) (+ a (cadence self))))
+              (etats self) (mapcar (lambda (a) (etat-rosom-1997 a (amplitude-etat self)
+                                                                (decroissance-etat self)))
+                                   (ages self)))
+        ;; (9-10) poids
+        (let ((beta (* (learn-fact self) e))
+              (sigma (* (radius self) e))
+              (v (bruit-poids self))
+              (pos-g (2d g n)))
+          (when (or (plusp beta) (plusp v))
+            (loop for c in (car (net self)) for x in (cadr (net self)) for k from 0
+                  do (let ((q (if (plusp sigma)
+                                  (exp (- (expt (/ (euclidian (2d k n) pos-g) sigma) 2)))
+                                  (if (= k g) 1.0 0.0))))
+                       (loop for syn in (append (net c) (net x)) for i from 0
+                             do (incf (cadr syn) (+ (* beta q (- (aref u i) (cadr syn)))
+                                                    (if (plusp v) (- (random (* 2 v)) v) 0))))))))
+        (setf (winner self) g)
+        (incf (epoch self))
+        (when (verbose self)
+          (format t "~&gagnant ~D  d ~,3F  e ~,3F  cycle ~,2F pas~%" g d e (/ 1 (cadence self))))
+        self))))
 
 (defmethod edges ((self rosom))
   "Les arcs de SELF : ceux du SOM de contenu (source (:input j)) et ceux du

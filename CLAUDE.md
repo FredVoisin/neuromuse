@@ -32,7 +32,7 @@ Load the system via ASDF from an SBCL REPL started in this directory (or with th
 this order: `neuromuse` (package definition), `neuromuse-main` (core classes/generics), `misc` (generic
 Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra, SOM topology math —
 depends on `make-listarray` from `misc`, hence loading after it), `mlp`, `perceptron`, `hopfield`,
-`auto-assoc`, `som`, `rosom`, `read-write`, `udp` (the actual `.asd` also has
+`auto-assoc`, `som`, `rosom`, `rsom`, `read-write`, `udp` (the actual `.asd` also has
 `utils`, `transformer`, `midi`, `observateur`, `agent`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
@@ -369,7 +369,46 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   prints its summary line only when `verbose`; `find-winner` returns `(k response)`, stores k in `winner` too (read the
   slot rather than calling `find-winner` again: each call recomputes every distance and redraws the noise) and does not
   advance the context, so after `learn` read `(winner r)` (`examples/rosom-sine-demo.lisp` does).
+  Slot `model` (Dec. 2026): `:cirm-2004` (default, the code above, unchanged bit for bit), `:kaipainen-2003` (the
+  same code with the transfer function of Kaipainen & Ilmonen 2003 as Hynna & Kaipainen describe it, "Activation-Based
+  Recursive Self-Organizing Maps", TF1: input, context and weights brought to unit length, response
+  (1 - |v - w|/2)^rho per map, so always in [0, 1]; learning pulls the weights toward the normalized input/context;
+  `vecteur-unite`; the 2003 oscillatory component and period entrainment are not described there, so the 2004 ones
+  are kept. Measured: 64 inputs of 64 dimensions, 2004 has no positive response at all, 2003 only at the first step)
+  or `:kaipainen-1997`, the
+  ROSOM of Kaipainen, Papadopoulos & Karhu, MAICS-97 pp. 35-40 (equations numbered as in the paper, in the comment
+  above `etat-rosom-1997`): one map over (x', gamma S') — its input weights in the content neurons, its context
+  weights in the context neurons, so `net` keeps its shape —, normalized Manhattan distance, winner = max R S^epsilon
+  (`drive`), oscillating state S(A) (`etat-rosom-1997`, `amplitude-etat`, `decroissance-etat`), winner's age back to
+  tau A_K (`tau-age`, `age-optimal`), the others age by one global `cadence` T (1/T = cycle length in steps, initially
+  1/`duree-cycle`), T adapted by eta (1 - e) T (A_winner - A_K) R (`vitesse-cadence`, clipped to ]0, 1]), smoothed
+  error e (`inertie-erreur`), weights pulled with beta = `learn-fact` x e and sigma = `radius` x e, noise
+  `bruit-poids`. Not in the paper, chosen here: `normalisation` of x and S (`:somme` default, `:max`, nil), eta 0.1,
+  initial ages A_K, e(0) = 1, eq. 10's printed sign (W - U) read as a typo. State slots `ages`, `etats`, `erreur-lissee`,
+  reset by `init` (`reinitialiser-rosom-1997`). Tested on the equations (eqs. 4, 7, 8 checked on the paper's page
+  images). Without noise the cadence freezes: R varies by a few percent, S by ~30 % around its peak, so the winner
+  is the cell at age 1, and once the cycle is a whole number of steps every winner has exactly A_K and dT = 0. With
+  the eq. 9 noise (`bruit-poids` 0.01; default 0, the paper gives no value) the fig. 4 setup (36 cells, 23-point
+  ABACABAD, initial cycles 10 to 50) ends at cycles 22-29, mostly 24-26 (paper: 23, sometimes 12); start 10 never
+  moves. The winners' period is the cycle + 1 (eqs. 3, 5, 6). See doc/rosom-et-rsom.md section 5.
 
+- `rsom` (`src/rsom.lisp`, subclass of `som`, Dec. 2026) — recurrent SOM (Varsta, Millan & Heikkonen, ICANN'97;
+  Koskela, Varsta, Heikkonen & Kaski, "Temporal Sequence Processing using Recurrent SOM"): each cell integrates
+  its difference to the input, y_i <- (1 - a) y_i + a (x - w_i) (`fuite` a, default 0.8; slots `ecarts-integres`,
+  `ecarts-avant`), winner = argmin |y_i|, and its neighbours move toward their own y_i (eq. 2 with y). Everything
+  else is `som`'s: `init`, topology, `voisins`, `grid-distance`, `neighbourhood-width`/`error-scaling`, the GUI
+  (it writes `(distance neuron)` = |y| and `(output neuron)` = x*w), `activation-state`, `etat-symbolique`, `edges`,
+  `save` (which now writes the instance's class and, for an rsom, `fuite`; not the y's), the UDP/OSC servers. Not
+  used: `distance` (|y| is Euclidean, as in the paper), `temp`, `stdp`. One time step = one new input: `(setf
+  input)` marks it, and the first `find-winner` after it (which `learn` calls) advances the y's; further calls on the
+  same input recompute that step without advancing again (like rmlp's `meme-pas`). `oublier-ecarts` resets the
+  memory between sequences; recognition = `learn` with `learn-fact` 0, or `find-winner`, which also stores the rank
+  in `winner`. Tested: leak 1 gives `som`'s weights bit for bit; on the paper's synthetic task (5 noisy symbols, 25
+  cells, all 25 ordered pairs), 4000 steps with the radius shrinking 2 -> 0.3: leak 1 sees 5 pairs, leak 0.8 sees 20
+  (23 with 50000 steps and radius 3 -> 0.1; the paper reaches 25).
+  Found on the way (fixed): `som`'s `topology` initform was the literal `'(euclidian 2)`, shared by every instance,
+  and rosom's `init` `setf`s its car and cadr in place, so after one rosom of 9 cells every new som had a grid of
+  dimension 9; the initform is now `(list 'euclidian 2)` and rosom's `init` copies the list first.
 - `src/fidelite.lisp`, optional system `neuromuse/fidelite` (depends on `:refrains`, Fred's GPL-3.0
   morphology library, `~/projets/refrains`; kept out of the core like `neuromuse/gui`): fidelity of a played
   song to a true one. Bands -> levels 0..5 (`niveaux`), one alphabet per species by `refrains:class-num` on
