@@ -198,37 +198,35 @@ l'appelant)."
 	output-answer-cell
 	out-signal-error
 	(hidden-signal-error (list))
+	(hidden-sums (list))   ; sommes ponderees, pour la derivee exacte
+	output-sums
 	(e 10000))
     (check-shape mlp :input input :goal goal)
     (dotimes (down (- (length (net mlp)) 1))  ;; 1- activation = top->down
-      (if (zerop down)
-	  (push (funcall hidden-func (matrix-vector (car net) input)
-			 :thresh thresh
-			 :slope slope)
-		hidden-answer-cell)
-	  (push (funcall hidden-func (matrix-vector (nth down net)
-						    (nth (1- down) hidden-answer-cell))
-			 :thresh thresh
-			 :slope slope)
-		hidden-answer-cell)))
-    (setf output-answer-cell (funcall out-func (matrix-vector (car (last net))
-							       (car hidden-answer-cell))
-				      :slope slope
-				      :thresh thresh)
+      ;; chaque couche lit la precedente, (car hidden-answer-cell) : l'ancien
+      ;; (nth (1- down) ...) lisait, des la 3e couche cachee, une couche plus haute
+      (let ((s (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))))
+	(push s hidden-sums)
+	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell)))
+    (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
+	  output-answer-cell (funcall out-func output-sums :slope slope :thresh thresh)
 	  ;; signal d'erreur de sortie, selon OUT-FUN (TRANSFER-SIGNAL-ERROR,
 	  ;; maths.lisp) -- OUTPUT-SIGNAL-ERROR (plus bas, inchangee) supposait
 	  ;; toujours une derivee logistique, quel que soit OUT-FUN
 	  out-signal-error (transfer-signal-error out-func output-answer-cell
-						  (substract-2-vectors goal output-answer-cell)))
+						  (substract-2-vectors goal output-answer-cell)
+						  :sommes output-sums :thresh thresh :slope slope))
     (setf (output mlp) output-answer-cell)
     (dotimes (up (length hidden-answer-cell))  ;; 2- signal error = bottom->up
       (if (zerop up)
 	  (push (transfer-signal-error hidden-func (car hidden-answer-cell)
-				       (retropropagate-signal (car (last net)) out-signal-error))
+				       (retropropagate-signal (car (last net)) out-signal-error)
+				       :sommes (car hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)
 	  (push (transfer-signal-error hidden-func (nth up hidden-answer-cell)
 				       (retropropagate-signal (nth (- (length net) up 1) net)
-							      (car hidden-signal-error)))
+							      (car hidden-signal-error))
+				       :sommes (nth up hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)))
     (setf hidden-answer-cell (reverse hidden-answer-cell))
     (dotimes (down (length hidden-signal-error))  ;;3- update = top->down
@@ -254,9 +252,13 @@ l'appelant)."
      (check-shape mlp :input (or in (input mlp)))
      (dotimes (w (- (length net) 1))
        (if (zerop w)
-         (push (funcall (hidden-fun mlp) (matrix-vector (car net) (if in in (input mlp))))
+         ;; meme pente que la sortie et que LEARN (les couches cachees
+         ;; l'ignoraient : SLOPE ne changeait que la couche de sortie)
+         (push (funcall (hidden-fun mlp) (matrix-vector (car net) (if in in (input mlp)))
+                        :slope (slope mlp))
 	       hidden-answer-cell)
-         (push (funcall (hidden-fun mlp) (matrix-vector (nth w net) (car hidden-answer-cell)))
+         (push (funcall (hidden-fun mlp) (matrix-vector (nth w net) (car hidden-answer-cell))
+                        :slope (slope mlp))
                hidden-answer-cell)))
      (setf (output mlp)
 	   (funcall (out-fun mlp)
@@ -369,38 +371,34 @@ premiere), ou une liste d'indices, ecrite telle quelle ou citee :
 	out-signal-error
 	(hidden-signal-error (list))
 	(memoire '())
+	(hidden-sums (list))   ; sommes ponderees, pour la derivee exacte
+	output-sums
 	(e 10000))
     (check-shape mlp :input (input mlp) :goal goal)
     (dotimes (down (- (length net) 1))  ;; 1- activation = top->down
-      (if (zerop down)
-	  (push (funcall hidden-func (matrix-vector (car net) input)
-			 :thresh thresh
-			 :slope slope)
-		hidden-answer-cell)
-	  (push (funcall hidden-func (matrix-vector (nth down net)
-						    (car hidden-answer-cell))
-			 :thresh thresh
-			 :slope slope)
-		hidden-answer-cell))
+      (let ((s (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))))
+	(push s hidden-sums)
+	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell))
       (when (couche-recurrente-p mlp down)
 	(push (car hidden-answer-cell) memoire)))
     (when memoire
       (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
-    (setf output-answer-cell (funcall out-func (matrix-vector (car (last net))
-							       (car hidden-answer-cell))
-				      :slope slope
-				      :thresh thresh)
+    (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
+	  output-answer-cell (funcall out-func output-sums :slope slope :thresh thresh)
 	  out-signal-error (transfer-signal-error out-func output-answer-cell
-						  (substract-2-vectors goal output-answer-cell)))
+						  (substract-2-vectors goal output-answer-cell)
+						  :sommes output-sums :thresh thresh :slope slope))
     (setf (output mlp) output-answer-cell)
     (dotimes (up (length hidden-answer-cell))  ;; 2- signal error = bottom->up
       (if (zerop up)
 	  (push (transfer-signal-error hidden-func (car hidden-answer-cell)
-				       (retropropagate-signal (car (last net)) out-signal-error))
+				       (retropropagate-signal (car (last net)) out-signal-error)
+				       :sommes (car hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)
 	  (push (transfer-signal-error hidden-func (nth up hidden-answer-cell)
 				       (retropropagate-signal (nth (- (length net) up 1) net)
-							      (car hidden-signal-error)))
+							      (car hidden-signal-error))
+				       :sommes (nth up hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)))
     (setf hidden-answer-cell (reverse hidden-answer-cell))
     (dotimes (down (length hidden-signal-error))  ;;3- update = top->down
@@ -445,10 +443,12 @@ NET (herite sans methode propre)."
          (push (funcall (hidden-fun mlp) (matrix-vector (car net)
 							 (if in in
 							     (append (input mlp)
-								     (recurrent-layer-activation mlp)))))
+								     (recurrent-layer-activation mlp))))
+                        :slope (slope mlp))
 	       hidden-answer-cell)
          (push (funcall (hidden-fun mlp) (matrix-vector (nth w net)
-							 (car hidden-answer-cell)))
+							 (car hidden-answer-cell))
+                        :slope (slope mlp))
 		      hidden-answer-cell))
        (when (couche-recurrente-p mlp w)
 	 (push (car hidden-answer-cell) memoire)))

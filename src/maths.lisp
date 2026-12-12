@@ -1170,14 +1170,33 @@ encore) -- pure, generique, aucune dependance au reste de mlp.lisp."
     hidden-error-estimation
     hidden-activation)))
 
-(defun transfer-signal-error (fun activation error)
+(defun derivee-logistique (z)
+  "sigma'(z) = sigma(z) sigma(-z) = e / (1 + e)^2, e = exp(-|z|) : une
+exponentielle, sans soustraction ni debordement. La forme o (1 - o), calculee
+sur la sortie o, perd ses chiffres quand o s'arrondit vers 1 (17 % d'erreur a
+z = 15, 0 des z = 17 en simple precision : mesure en dec. 2026)."
+  (let ((e (exp (- (abs z)))))
+    (/ e (* (+ 1 e) (+ 1 e)))))
+
+(defun transfer-signal-error (fun activation error &key sommes (thresh 0) (slope 1))
   "Signal d'erreur avant la fonction de transfert FUN, connaissant ACTIVATION
-(sa sortie) et ERROR (le signal apres). Pour #'logistic, HIDDEN-SIGNAL-ERROR ;
-pour #'linear, ERROR tel quel (derivee 1) ; pour #'relu, ERROR la ou
-l'activation est positive, 0 ailleurs."
-  (cond ((eq fun #'logistic) (hidden-signal-error activation error))
-        ((eq fun #'linear) error)
-        ((eq fun #'relu) (mapcar #'(lambda (a e) (if (plusp a) e 0.0)) activation error))
+(sa sortie), ERROR (le signal apres) et, de preference, SOMMES (les sommes
+ponderees qui ont donne ACTIVATION), avec les THRESH et SLOPE de la propagation
+avant -- la derivee depend de la pente, qu'on peut faire varier (OSC, GP) :
+ - #'logistic, sigma((s - thresh)/slope) : ERROR . sigma'(z) / slope, z calcule
+   depuis SOMMES (DERIVEE-LOGISTIQUE) ; sans SOMMES, depuis la sortie,
+   o (1 - o) / slope (HIDDEN-SIGNAL-ERROR), moins exact en saturation ;
+ - #'linear, slope . s - thresh : ERROR . slope ;
+ - #'relu, max(0, slope . s - thresh) : ERROR . slope la ou l'activation est
+   positive, 0 ailleurs.
+Avant dec. 2026 la pente etait ignoree (derivee de la pente 1)."
+  (cond ((eq fun #'logistic)
+         (if sommes
+             (mapcar #'(lambda (s e) (* e (/ (derivee-logistique (/ (- s thresh) slope)) slope)))
+                     sommes error)
+             (multiply-vector (/ 1 slope) (hidden-signal-error activation error))))
+        ((eq fun #'linear) (mapcar #'(lambda (e) (* slope e)) error))
+        ((eq fun #'relu) (mapcar #'(lambda (a e) (if (plusp a) (* slope e) 0.0)) activation error))
         (t (error "Pas de derivee connue pour la fonction de transfert ~S." fun))))
 
 (defun with-bias (x)

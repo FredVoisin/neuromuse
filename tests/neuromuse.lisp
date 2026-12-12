@@ -211,6 +211,45 @@
     (let ((e1 (current-error mlp-xor-test)))
       (ok (< e1 e0) "error on (0 0) after training is lower than before training"))))
 
+(subtest "mlp: gradient exact (derivee depuis les sommes ponderees, pente)"
+  ;; la correction de LEARN, divisee par LEARN-FACT, contre -dE/dw en
+  ;; differences finies, poids en double ; trois couches cachees de tailles
+  ;; differentes (la 3e lisait la mauvaise couche avant dec. 2026) et des pentes
+  ;; differentes de 1 (la derivee l'ignorait)
+  (labels ((en-double (x) (if (listp x) (mapcar #'en-double x) (float x 1d0)))
+           (ecart (slope hid out tailles)
+             (let* ((*random-state* (sb-ext:seed-random-state 1))
+                    (m (make-instance 'mlp :in-size 3 :out-size 2 :hidden-size tailles
+                                           :net (apply #'init-mlp-net 3 2 tailles)))
+                    (x (list 0.3d0 -0.7d0 0.9d0)) (g (list 0.2d0 0.8d0)) (lf 1d-3) (pire 0d0) (gmax 0d0))
+               (setf (net m) (en-double (net m)) (slope m) slope (hidden-fun m) hid (out-fun m) out
+                     (threshold m) 0 (learn-fact m) lf (input m) x (goal m) g)
+               (flet ((e () (* 0.5 (loop for a in (run-mlp m :in x) for b in g sum (expt (- b a) 2)))))
+                 (let ((w0 (copy-tree (net m))))
+                   (learn m)
+                   (let ((w1 (net m)))
+                     (setf (net m) (copy-tree w0))
+                     (loop for c below (length w0)
+                           do (loop for i below (length (nth c w0))
+                                    do (loop for j below (length (nth i (nth c w0)))
+                                             do (let ((w (nth j (nth i (nth c (net m))))) (h 1d-6))
+                                                  (setf (nth j (nth i (nth c (net m)))) (+ w h))
+                                                  (let ((ep (e)))
+                                                    (setf (nth j (nth i (nth c (net m)))) (- w h))
+                                                    (let ((num (- (/ (- ep (e)) (* 2 h))))
+                                                          (ana (/ (- (nth j (nth i (nth c w1))) w) lf)))
+                                                      (setf (nth j (nth i (nth c (net m)))) w
+                                                            pire (max pire (abs (- num ana)))
+                                                            gmax (max gmax (abs num)))))))))
+                     (/ pire gmax)))))))
+    (ok (< (ecart 2.5 #'logistic #'logistic '(4 5 3)) 1e-6)
+        "logistique, pente 2.5, trois couches cachees : gradient exact")
+    (ok (< (ecart 0.5 #'logistic #'logistic '(4 5 3)) 1e-6) "logistique, pente 0.5")
+    (ok (< (ecart 2.5 #'logistic #'linear '(6)) 1e-6) "sortie lineaire, pente 2.5")
+    (ok (< (ecart 0.5 #'relu #'linear '(6)) 1e-6) "couche cachee relu, pente 0.5"))
+  (ok (< (abs (- (derivee-logistique 20) (let ((s (/ 1 (+ 1 (exp -20d0))))) (* s (- 1 s))))) 1e-15)
+      "derivee de la logistique en saturation : exacte (o (1 - o) donnait 0 en simple)"))
+
 (subtest "mlp: radius generalise depuis ANN (diffusion gaussienne de la correction)"
   (is (radius mlp-xor-test) 0 "mlp herite le defaut neutre d'ANN, radius n'affecte rien par defaut")
   (setf *random-state* (sb-ext:seed-random-state 7))

@@ -574,9 +574,10 @@ quelles ou citées :
 (defun conv-avant (poids fonction carte forme sources)
   (let* ((zero (make-list (carte-canaux carte) :initial-element 0.0))
          (xs (mapcar #'(lambda (s) (with-bias (fenetre carte s zero))) sources))
-         (ys (mapcar #'(lambda (x) (funcall fonction (matrix-vector poids x))) xs)))
+         (ss (mapcar #'(lambda (x) (matrix-vector poids x)) xs))
+         (ys (mapcar #'(lambda (s) (funcall fonction s)) ss)))
     (values (%make-carte forme (coerce ys 'vector))
-            (list :x xs :y ys :sources sources :fonction fonction))))
+            (list :x xs :s ss :y ys :sources sources :fonction fonction))))
 
 (defun pool-avant (mode carte forme sources)
   (let ((v (carte-valeurs carte))
@@ -638,8 +639,8 @@ toutes les positions, (output self) la dernière, rendue."
 (defun retropropager-conv (poids cache entree erreurs learn radius calculer-entree)
   "Rend les nouveaux poids et, si CALCULER-ENTREE, le signal d'erreur ramené
 à chaque position de la carte ENTREE."
-  (let* ((signaux (mapcar #'(lambda (y e) (transfer-signal-error (getf cache :fonction) y e))
-                          (getf cache :y) erreurs))
+  (let* ((signaux (mapcar #'(lambda (y e s) (transfer-signal-error (getf cache :fonction) y e :sommes s))
+                          (getf cache :y) erreurs (getf cache :s)))
          (nouveaux (accumulate-weights poids signaux (getf cache :x) learn :radius radius)))
     (values nouveaux
             (when calculer-entree

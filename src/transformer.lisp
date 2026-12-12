@@ -197,7 +197,7 @@ rétropropagation."
               "~S : séquence de ~D trames, fenêtre de ~D." self n (window self))
       (dolist (blk blocks)
         (destructuring-bind (wq wk wv wo w1 w2 ln1 ln2) blk
-          (let (u xhat1 isig1 q k v a z u2 xhat2 isig2 u2b h hb)
+          (let (u xhat1 isig1 q k v a z u2 xhat2 isig2 u2b hs h hb)
             ;; 1- auto-attention multi-têtes
             (loop for xt in x
                   do (multiple-value-bind (y xh isig) (layer-norm xt ln1)
@@ -229,26 +229,27 @@ rétropropagation."
                        (push y u2) (push xh xhat2) (push isig isig2)))
             (setf u2 (nreverse u2) xhat2 (nreverse xhat2) isig2 (nreverse isig2)
                   u2b (mapcar #'with-bias u2)
-                  h (mapcar #'(lambda (ub) (funcall (hidden-fun self) (matrix-vector w1 ub))) u2b)
+                  hs (mapcar #'(lambda (ub) (matrix-vector w1 ub)) u2b)
+                  h (mapcar #'(lambda (s) (funcall (hidden-fun self) s)) hs)
                   hb (mapcar #'with-bias h)
                   x (mapcar #'(lambda (xt hbt) (add-two-vectors xt (matrix-vector w2 hbt))) x hb))
             (push a attention)
             (push (list :u u :xhat1 xhat1 :isig1 isig1 :q q :k k :v v :a a :z z
-                        :u2b u2b :xhat2 xhat2 :isig2 isig2 :h h :hb hb)
+                        :u2b u2b :xhat2 xhat2 :isig2 isig2 :hs hs :h h :hb hb)
                   block-caches))))
       ;; normalisation finale et projection de sortie
-      (let (uf xhatf isigf ufb y)
+      (let (uf xhatf isigf ufb ys y)
         (loop for xt in x
               do (multiple-value-bind (yy xh isig) (layer-norm xt ln-f)
                    (push yy uf) (push xh xhatf) (push isig isigf)))
         (setf uf (nreverse uf) xhatf (nreverse xhatf) isigf (nreverse isigf)
               ufb (mapcar #'with-bias uf)
-              y (mapcar #'(lambda (ub) (funcall (out-fun self) (matrix-vector w-out ub)))
-                        ufb))
+              ys (mapcar #'(lambda (ub) (matrix-vector w-out ub)) ufb)
+              y (mapcar #'(lambda (s) (funcall (out-fun self) s)) ys))
         (setf (attention-map self) (nreverse attention))
         (values y
                 (list :inputs inputs :blocks (nreverse block-caches)
-                      :xhatf xhatf :isigf isigf :ufb ufb))))))
+                      :xhatf xhatf :isigf isigf :ufb ufb :ys ys))))))
 
 (defun transformer-sequence (self in)
   "La séquence à propager : IN, ou (input self), en listes, limitée à WINDOW."
@@ -329,9 +330,9 @@ CHECK-ERROR de chaque position."
     (multiple-value-bind (y cache) (transformer-forward self net frames)
       (destructuring-bind (w-in blocks ln-f w-out) net
         (let* (;; sortie : même signal d'erreur que output-signal-error de mlp.lisp
-               (dy (mapcar #'(lambda (yt gt)
-                               (transfer-signal-error (out-fun self) yt (substract-2-vectors gt yt)))
-                           y goals))
+               (dy (mapcar #'(lambda (yt gt st)
+                               (transfer-signal-error (out-fun self) yt (substract-2-vectors gt yt) :sommes st))
+                           y goals (getf cache :ys)))
                (duf (mapcar #'(lambda (dyt) (butlast (retropropagate-signal w-out dyt))) dy))
                (new-w-out (accumulate-weights w-out dy (getf cache :ufb) learn :radius radius))
                (dx '())
@@ -355,10 +356,11 @@ CHECK-ERROR de chaque position."
                             (d-gain2 (make-list d :initial-element 0.0))
                             (d-bias2 (make-list d :initial-element 0.0))
                             ;; 2- MLP : exactement la rétropropagation de mlp.lisp
-                            (dh (mapcar #'(lambda (dxt ht)
+                            (dh (mapcar #'(lambda (dxt ht st)
                                             (transfer-signal-error (hidden-fun self) ht
-                                                                   (butlast (retropropagate-signal w2 dxt))))
-                                        dx (getf bc :h)))
+                                                                   (butlast (retropropagate-signal w2 dxt))
+                                                                   :sommes st))
+                                        dx (getf bc :h) (getf bc :hs)))
                             (du2 (mapcar #'(lambda (dht) (butlast (retropropagate-signal w1 dht))) dh))
                             (new-w2 (accumulate-weights w2 dx (getf bc :hb) learn :radius radius))
                             (new-w1 (accumulate-weights w1 dh (getf bc :u2b) learn :radius radius))

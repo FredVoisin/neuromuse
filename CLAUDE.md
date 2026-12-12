@@ -429,8 +429,14 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `boltzmann-distr` at temperature 0 is the step 1 / 1/2 / 0 (it overflowed below the threshold). `cosine` is computed
   as |a/|a| - b/|b||^2 / 2 (1 - ab/sqrt(aa bb) cancelled to 0 under an angle of 3e-4 rad), and
   `taux-information-predictive` as a sum of non-negative divergence terms in double precision (H(P^2) - H(P)
-  cancelled). Not changed: the logistic derivative o(1 - o) (0 once o rounds to 1.0, x >= 17) and absorption of
-  weight updates below half an ulp.
+  cancelled). Derivatives (`transfer-signal-error`, `:sommes :thresh :slope`): the logistic one is computed from the
+  weighted sums kept by the forward pass (`derivee-logistique`, e/(1+e)^2 with e = exp(-|z|); o(1 - o) was 0 once o
+  rounded to 1.0, x >= 17), and all three now include the slope (logistic /slope, linear and relu x slope; it was
+  ignored), so `slope` can be varied by hand (OSC `/neuromuse/control slope 2.0`) or by a GP. `learn` of mlp/rmlp,
+  `lenet` and the transformer pass their sums; checked against finite differences (tests). Same change: `run-mlp`'s
+  hidden layers now use `slope` too (only the output layer did), and mlp `learn` read the wrong layer from the third
+  hidden layer on (`(nth (1- down) ...)` on a newest-first list). Not changed: absorption of weight updates below
+  half an ulp.
 - Matrix/vector algebra on plain lists (not CL arrays), e.g. `multiply-matrix-and-vector`,
   `multiply-two-matrices`, `add-2-matrices`, `transpose`, `hadamar-product`, `substract-2-vectors`.
 - Distance/error: `euclidian`, `euclidian-fast`, `neuromuse-distance` (historical SOM distance d(x, x*w), see `som`
