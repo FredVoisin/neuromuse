@@ -59,7 +59,8 @@ This creates a multi-layer perceptron with:
   by default): `#'logistic`, `#'relu`, `#'softplus` (the smooth relu) or `#'linear`. Give them to
   `make-mlp` (or `make-rmlp`) after the hidden layer sizes, written `relu`, `'relu` or `#'relu`:
   `(make-mlp net 3 1 8 8 :hidden-fun relu :out-fun logistic)`; or set them later with `setf`,
-  e.g. `(setf (hidden-fun net) #'relu)`.
+  e.g. `(setf (hidden-fun net) #'relu)`. `make-mlp` also takes `:slope` and `:biais` (below):
+  `(make-mlp net 3 1 8 8 :hidden-fun relu :slope 0.5 :biais t)`.
 - **`slope`** / **`out-slope`**: the slope of the hidden layers / of the output. `slope` is 1.0 by
   default, whatever the function (with the default `logistic`, that is σ(x)); `out-slope` is `nil` by
   default, and the output then uses `slope`, so 1.0 too. The slope divides in `logistic` (σ((x − thresh)/slope): a

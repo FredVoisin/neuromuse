@@ -146,20 +146,25 @@ mot-cle), puis les options (le reste), pour MAKE-MLP et MAKE-RMLP."
           (t f)))
 
   (defun initargs-fonctions (options)
-    "Les initargs :HIDDEN-FUN / :OUT-FUN tires des OPTIONS de MAKE-MLP."
+    "Les initargs tires des OPTIONS de MAKE-MLP / MAKE-RMLP : :HIDDEN-FUN et
+:OUT-FUN (une fonction, ecrite RELU, 'RELU ou #'RELU), :SLOPE et :BIAIS (des
+valeurs, evaluees)."
     (loop for (cle valeur) on options by #'cddr
-          unless (member cle '(:hidden-fun :out-fun))
-            do (error "make-mlp : option inconnue ~S (attendues : :hidden-fun, :out-fun)." cle)
-          append (list cle (forme-fonction valeur)))))
+          unless (member cle '(:hidden-fun :out-fun :slope :biais))
+            do (error "make-mlp : option inconnue ~S (attendues : :hidden-fun, :out-fun, :slope, :biais)." cle)
+          append (list cle (if (member cle '(:hidden-fun :out-fun)) (forme-fonction valeur) valeur)))))
 
 (defmacro make-MLP (name in out &rest hid-et-options)
   "Un mlp NAME a IN entrees, OUT sorties et des couches cachees de tailles
-donnees, puis, en option, les fonctions de transfert des couches cachees et de
-la sortie (LOGISTIC par defaut), ecrites RELU, 'RELU ou #'RELU :
+donnees, puis, en option :
+  :HIDDEN-FUN, :OUT-FUN  les fonctions de transfert des couches cachees et de la
+                         sortie (LOGISTIC par defaut), ecrites RELU, 'RELU ou #'RELU ;
+  :SLOPE                 la pente (1.0 par defaut, quelle que soit la fonction) ;
+  :BIAIS                 T pour un biais par cellule cachee (nul au depart), ou
+                         une liste par couche cachee ; NIL par defaut.
   (make-MLP xor 2 1 3)
-  (make-MLP net 3 1 8 8 :hidden-fun relu :out-fun logistic)
-La pente SLOPE vaut 1.0 par defaut, quelle que soit la fonction ; OUT-SLOPE vaut
-NIL, la sortie suit alors SLOPE (1.0 aussi). Les deux se reglent par SETF."
+  (make-MLP net 3 1 8 8 :hidden-fun relu :out-fun logistic :slope 0.5 :biais t)
+OUT-SLOPE vaut NIL, la sortie suit alors SLOPE ; elle se regle par SETF."
   ;; expands to CODE that builds the instance at load/run time (not a
   ;; literal instance spliced into the expansion) so this works both
   ;; interpreted at the REPL and under compile-file/ASDF.
@@ -475,8 +480,9 @@ citee :
   (make-rMLP r 4 2 (0 1) 12 12)     ; deux couches, toutes deux reinjectees
   (make-rMLP r 4 2 :sortie 12)      ; Jordan : la sortie reinjectee
   (make-rMLP r 4 2 (0 :sortie) 12)  ; Elman + Jordan
-Apres les tailles, comme pour MAKE-MLP, les fonctions de transfert :
-  (make-rMLP r 4 2 0 12 :hidden-fun relu :out-fun logistic)
+Apres les tailles, les memes options que MAKE-MLP (:HIDDEN-FUN, :OUT-FUN,
+:SLOPE, :BIAIS) :
+  (make-rMLP r 4 2 0 12 :hidden-fun relu :out-fun logistic :biais t)
 AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
   ;; see make-MLP: expands to CODE that builds the instance at load/run
   ;; time, rather than splicing a literal instance into the expansion.

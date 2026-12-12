@@ -357,6 +357,15 @@
   (make-rmlp rmlp-fun-test 3 2 (0 :sortie) 4 :hidden-fun 'softplus)
   (is (list (hidden-fun rmlp-fun-test) (out-fun rmlp-fun-test) (hidden-size rmlp-fun-test))
       (list #'softplus #'logistic '(4)) "make-rmlp : :hidden-fun 'softplus" :test #'equal)
+  (make-mlp mlp-pente-test 2 1 4 3 :slope 0.25 :biais t)
+  (is (list (slope mlp-pente-test) (biais-mlp mlp-pente-test) (hidden-size mlp-pente-test))
+      (list 0.25 '((0.0 0.0 0.0 0.0) (0.0 0.0 0.0)) '(4 3)) "make-mlp : :slope 0.25, :biais t" :test #'equal)
+  (make-rmlp rmlp-pente-test 2 1 0 3 :biais '((.1 .2 .3)) :slope 2)
+  (is (list (slope rmlp-pente-test) (biais rmlp-pente-test))
+      (list 2 '((.1 .2 .3))) "make-rmlp : :slope 2, :biais en liste" :test #'equal)
+  (make-mlp mlp-sans-biais-test 2 1 3)
+  (is (list (slope mlp-sans-biais-test) (biais mlp-sans-biais-test)) (list 1.0 nil)
+      "make-mlp sans option : pente 1.0, pas de biais" :test #'equal)
   (is-error (macroexpand-1 '(make-mlp mlp-fun-erreur-test 2 1 3 :fonction relu)) 'error "option inconnue : erreur"))
 
 (subtest "rmlp: construction and run"

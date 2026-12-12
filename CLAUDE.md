@@ -398,7 +398,7 @@ was given (anonymous construction still needs it, or an anonymous `som`/`rosom` 
 
 Networks are constructed via macros, not `make-instance` directly: `make-perceptron`, `make-MLP`,
 `make-rMLP`. Since Dec. 12, 2026, `make-MLP`/`make-rMLP` take, after the hidden sizes, `:hidden-fun`/`:out-fun`
-(written `relu`, `'relu` or `#'relu`; the sizes end at the first keyword, `separer-tailles-options`; an unknown key
+(written `relu`, `'relu` or `#'relu`), `:slope` and `:biais` (values, evaluated; `initargs-fonctions`; the sizes end at the first keyword, `separer-tailles-options`; an unknown key
 is an error at macroexpansion), e.g. `(make-mlp net 3 1 8 8 :hidden-fun relu)`. Each expands to code that builds the instance at load/run time (a `defvar`/`setf` wrapping
 a `make-instance` form) and guards against clobbering an existing network bound to the same name (via
 `ann-p` + `warning-msg`). These macros used to splice a *live instance*, built at macroexpansion time,
