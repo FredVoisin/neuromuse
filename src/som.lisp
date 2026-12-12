@@ -283,6 +283,16 @@ bruit, se lisent avec WEIGHTS."
                        (car win))))
       (list (nth (car chosen) (net ann)) (cadr chosen)))))
 
+(defun rang-gagnant (gagnant)
+  "Rang (0..N-1) de la cellule que designe GAGNANT, tel que FIND-WINNER le rend :
+(neurone distance) pour une SOM, (k reponse) pour un ROSOM ; un rang est rendu tel
+quel. C'est ce que range le slot WINNER (un entier, comme le met INIT) : les
+serveurs UDP/OSC y rangeaient la paire de FIND-WINNER, puis en relisaient le rang
+par (CAR (ID ...)), ce qui echouait sur un ROSOM (ID n'a pas de methode sur un
+entier)."
+  (let ((g (if (consp gagnant) (first gagnant) gagnant)))
+    (if (typep g 'neuron) (car (id g)) g)))
+
 ;;*******************************************
 ;;********* apprentissage *******************
 ;;*******************************************

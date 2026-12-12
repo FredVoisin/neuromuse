@@ -366,8 +366,9 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   when no response is positive (always at the first step, A = 1 everywhere), the cell nearest the input, random only
   among exact ties (it used to be a random cell). Bit for bit as before whenever the old code had a positive response
   (checked over 300 steps with noise: winners, both maps' weights, context). `learn` stores the index in `winner` and
-  prints its summary line only when `verbose`; `find-winner` returns `(k response)` and does not advance the context,
-  so after `learn` read `(winner r)` (`examples/rosom-sine-demo.lisp` does).
+  prints its summary line only when `verbose`; `find-winner` returns `(k response)`, stores k in `winner` too (read the
+  slot rather than calling `find-winner` again: each call recomputes every distance and redraws the noise) and does not
+  advance the context, so after `learn` read `(winner r)` (`examples/rosom-sine-demo.lisp` does).
 
 - `src/fidelite.lisp`, optional system `neuromuse/fidelite` (depends on `:refrains`, Fred's GPL-3.0
   morphology library, `~/projets/refrains`; kept out of the core like `neuromuse/gui`): fidelity of a played
@@ -585,6 +586,13 @@ threaded daemons driven by its `superdaemon` flag, dispatched via generic functi
 - `control-server` — receives `(slot value)` pairs over UDP and `eval`s a `setf` on that slot of the
   network (i.e. remote parameter control, e.g. adjusting `learn-fact` or `temp` live).
 - `output-server` — periodically pushes `(output ann)` out over UDP, paced by `(latence ann)`.
+
+The `som` input servers (UDP `input-server`, its `#+mcl` twin, OSC `osc-input-server`) store the winner's *rank* in
+`winner` (`rang-gagnant`, `som.lisp`: k from `find-winner`'s `(neuron distance)` for a som or `(k response)` for a
+rosom), then call `(activation ann :n (winner ann))` (Dec. 12, 2026). They used to store the pair and read the rank
+back with `(car (id (winner ann)))`, which failed on a rosom (`id` has no method on an integer) and left a list in a
+slot declared `:type integer`; `winner` now always holds a rank, as `init` and rosom's `learn`/`find-winner` set it.
+Tested end to end on localhost (som and rosom, OSC and UDP).
 
 `transformer` has `input-server`/`control-server`/`output-server` (udp.lisp) and `osc-input-server`/
 `osc-output-server` (osc.lisp; control goes through the generic `osc-control-server` on `ann`), added Dec. 2026: each

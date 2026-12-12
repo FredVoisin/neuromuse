@@ -680,13 +680,21 @@
           (input-context r) (loop repeat 4 collect (list 3 1 1)))
     (dolist (nr (second (net r)))
       (dolist (syn (net nr)) (setf (cadr syn) 5.0)))
-    (is (first (find-winner r)) 2
-        "toutes les reponses nulles : la cellule la plus proche de l'entree, pas une cellule au hasard ni une cellule loin sur les deux cartes")
-    (is (second (find-winner r)) 0 "sa reponse est 0")
-    (let ((avant (first (find-winner r)))
+    (let ((gagnant (find-winner r)))
+      (is (first gagnant) 2
+          "toutes les reponses nulles : la cellule la plus proche de l'entree, pas une cellule au hasard ni une cellule loin sur les deux cartes")
+      (is (second gagnant) 0 "sa reponse est 0")
+      (is (winner r) 2 "FIND-WINNER range le gagnant dans WINNER"))
+    (let ((avant (winner r))
           (sortie (with-output-to-string (*standard-output*) (learn r))))
       (is (winner r) avant "LEARN choisit le meme gagnant que FIND-WINNER et le range dans WINNER")
-      (is sortie "" "LEARN n'imprime rien sans VERBOSE"))))
+      (is sortie "" "LEARN n'imprime rien sans VERBOSE"))
+    (is (rang-gagnant (find-winner r)) (winner r) "RANG-GAGNANT sur un ROSOM : (k reponse) -> k"))
+  (let ((s (make-instance 'som :name 'rang-gagnant-som-test :size 9 :input 3)))
+    (setf (input s) (vector 0.2 0.9 0.4))
+    (let ((g (find-winner s)))
+      (is (rang-gagnant g) (position (first g) (net s)) "RANG-GAGNANT sur une SOM : (neurone distance) -> son rang")
+      (is (rang-gagnant 5) 5 "un rang est rendu tel quel"))))
 
 (subtest "nodes/edges: vue graphe generique sur (net ANN)"
   (make-mlp graph-mlp-test 2 1 2)

@@ -62,8 +62,8 @@
 		     (format t "Received ~A bytes from ~A:~A - ~A ~%"
 			     len address port (subseq buf 0 (min 10 len))))
 		   (setf (input ann) (st2v buf)
-			 (winner ann) (find-winner ann)
-			 (output ann) (activation ann :n (car (id (winner ann)))))
+			 (winner ann) (rang-gagnant (find-winner ann))
+			 (output ann) (activation ann :n (winner ann)))
 		   (sleep (attention ann))))
 	   (sb-bsd-sockets:socket-close s)))
 
@@ -105,8 +105,8 @@
 	  (loop while (superdaemon som) do
 		(when (verbose som) (format t "Input server received data on port ~S~%" port))
 		(setf (input som) (listenudp s length)
-		      (winner som) (find-winner som)
-		      (output som) (activation som :n (car (id (winner som)))))
+		      (winner som) (rang-gagnant (find-winner som))
+		      (output som) (activation som :n (winner som)))
 		(sleep (attention som)))
 	  (close s)))
 
