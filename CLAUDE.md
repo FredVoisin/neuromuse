@@ -703,7 +703,9 @@ worth knowing if you touch this:
 `examples/` holds small, runnable demo scripts (load them after `(asdf:load-system :neuromuse)`):
 `mlp-test.lisp` / `mlp-test2.lisp` (MLP backpropagation, e.g. learning XOR), `rmlp-test.lisp` (recurrent
 MLP), `rmlp-elman-jordan.lisp` (Elman / Jordan / both on a delayed copy and a cycle replay, the table of
-doc/rmlp-elman-vs-jordan.md), `4accel2mlp.lisp` / `AirLedZep.lisp` / `test-eurecom1804.lisp` (feeding real sensor/audio-derived
+doc/rmlp-elman-vs-jordan.md), `ecarlate-sin1c.lisp` (replays `sin1C`, the 2001 recurrent MLP of *L'Écarlate*, from
+its weights in `legacy/neuromuse-2001-concert/sin1C`; writes `img/ecarlate-sin1c-forme.svg`; doc/MLP-exemples.md
+section 4), `4accel2mlp.lisp` / `AirLedZep.lisp` / `test-eurecom1804.lisp` (feeding real sensor/audio-derived
 data into an MLP), and `testing.lisp` (bare UDP send/receive smoke test).
 Data paths are relative to the neuromuse directory: in SLIME, `,cd` there first. These assume the `:neuromuse`
 package is current (`(in-package :neuromuse)`) since they reference unqualified symbols like `make-mlp`.

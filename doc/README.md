@@ -21,7 +21,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 | Document | What it is | Lang. | Online since | Last update |
 |---|---|---|---|---|
 | [perceptron.md](perceptron.md) | *Le perceptron* : the 1999 single-layer network, Rosenblatt's rule and the margin rule of Calcraft et al. (`:regle :calcraft`), with noise-robustness measures | FR | 2026-12-04 | 2026-12-04 |
-| [MLP-exemples.md](MLP-exemples.md) | Training multi-layer perceptrons | EN | 2026-09-27 | 2026-10-01 |
+| [MLP-exemples.md](MLP-exemples.md) | Training multi-layer perceptrons, and the recurrent MLP of *L'Écarlate* (2001) replayed | EN | 2026-09-27 | 2026-12-12 |
 | [rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) | Elman, Jordan or both in `rmlp`: how to tell them apart, and what each remembers (delayed copy, cycle replay) | EN | 2026-07-20 | 2026-12-12 |
 | [mlp-recurrents.md](mlp-recurrents.md) | *Les réseaux de neuromuse et les MLP récurrents* : the up-to-date inventory of every network class, how the Elman `rmlp` works step by step, and its Jordan and Elman + Jordan variants (context decay, teacher forcing), and why they are variants of `rmlp` rather than a single MLP class | FR | 2026-12-12 | 2026-12-12 |
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |

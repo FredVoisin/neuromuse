@@ -257,6 +257,76 @@ French) for the variants, context decay and teacher forcing, and
 
 ---
 
+---
+
+## 4. A worked example: the slow form of *L'Écarlate* (2001)
+
+*L'Écarlate*, by Kasper T. Toeplitz and Myriam Gourfink, premiered on 7 June 2001 at Ircam (Agora
+festival). Two networks of the 2001 version of neuromuse played in it, on a PowerBook G3 under MCL: the
+auto-associative memory `ecarl180`, which measured how far each moment of dance stood from learned
+situations (see [auto-assoc-exemples.md](auto-assoc-exemples.md#4-a-worked-example-choreographic-pattern-analysis-lécarlate-2001)),
+and a recurrent MLP, `sin1C`, which drove the sound. The code of the concert is kept in
+[`legacy/neuromuse-2001-concert/`](../legacy/neuromuse-2001-concert/).
+
+*L'Écarlate on stage, Ircam, June 2001.*
+
+<img src="../img/lecarlate-performance.png" alt="Two dancers in grey and pink on a white stage; behind them, two people at laptops" width="460">
+
+### The network
+
+*The multilayer perceptron of L'Écarlate, drawn in 2001: inputs from the dance network plus the
+recurrent input, the last hidden layer fed back to the input, three outputs (frequency, amplitude,
+duration).*
+
+<img src="../img/ecarlate-sin.png" alt="Layered graph of the 2001 network, coloured weights on black; labels: INPUT from dance NN, recurrent input, to input, OUTPUT (freq, amp, dur)" width="300">
+
+`sin1C` was an instance of the 2001 class `MLPJ`: 4 inputs, four hidden layers of 10, 10, 8 and 8
+cells, 3 outputs, trained for 4120 epochs. Its inputs came from the dance, plus the context: the
+activation of its last hidden layer (`:recurrent-layer 3`, 8 cells), fed back at the next step. In
+today's terms that is an Elman network; its shape would be `(make-rmlp sin 4 3 3 10 10 8 8)`. The
+three outputs were sent over MIDI:
+
+| Output | Drives |
+|---|---|
+| 1 | the frequency (controller 1, channel 1) |
+| 2 | the amplitude of the audio signal: a value read in the table of the dancer's deviations (*écarts*, received from [LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp)), sent on 74 controllers |
+| 3 | the duration of the step, from 1 to 20 seconds, before the network is run again |
+
+The piece lasts 1200 seconds: the network is run about a hundred times, and its third output sets the
+pace. In the concert scripts that survive (`run-ecsin.lisp`, `run-ecsin2.lisp`, `run-ecsinII.lisp`),
+the network is played in a loop on its own outputs: its input is a constant (0.05) followed by its
+three previous outputs. Feeding the output back as input is what a Jordan network does; there it was
+done by the loop, outside the network, where today's `rmlp` can do it inside, with `recurrent-layer`
+set to `(3 :sortie)` (see [mlp-recurrents.md](mlp-recurrents.md), in French). The dance acted on the sound
+through the deviation table, and through `*TEMP*`, noise added to the context before each step: in
+`run-ecsin2.lisp`, a second network, `sin2C`, gets that noise from the distances measured by
+`ecarl180`. `run-ecsinII.lisp` runs 74 such networks, one per sine (`sin1C` to `sin74C`); only `sin1C`
+was saved.
+
+### Replaying it today
+
+`sin1C` is saved in the 2001 format, which today's neuromuse does not read.
+[examples/ecarlate-sin1c.lisp](../examples/ecarlate-sin1c.lisp) reads only its weights and redoes the
+2001 forward pass (a logistic of threshold 1 on every layer, double precision), following the loop of
+`run-ecsin.lisp` without noise:
+
+```lisp
+(load "examples/ecarlate-sin1c.lisp")
+(rejouer-sin1c)                                   ; one (end-time duration y1 y2 y3) per step
+(ecrire-svg-sin1c "img/ecarlate-sin1c-forme.svg") ; the chart below
+```
+
+*The three outputs of `sin1C` over the 20 minutes of the piece, replayed without noise; each value
+holds until the next step.*
+
+<img src="../img/ecarlate-sin1c-forme.svg" alt="Three step charts over 20 minutes. Frequency: about 0.1 until 8 minutes, jumps to about 0.65 around 9 minutes, then to about 0.95 around 18 minutes. Amplitude value: rises from 0.2 to about 0.85 at 9 minutes, then falls slowly and drops to about 0.1 at 18 minutes. Step duration: about 17 seconds, then 14, then drops to 4 seconds after 18 minutes" width="560">
+
+97 steps. Left to itself, the network draws a form in three parts: about 8 minutes of slow change with
+long steps (17 s), a rise of frequency and amplitude around 9 minutes, then a long plateau whose
+amplitude slowly falls, and a last change around 18 minutes, where the steps shorten to 4 seconds. On
+stage, the noise driven by the dance and the deviation table bent this trajectory; the replay shows
+only what the network had learnt.
+
 ## Further Reading
 
 - See `src/mlp.lisp` for the full MLP implementation and docstrings.
