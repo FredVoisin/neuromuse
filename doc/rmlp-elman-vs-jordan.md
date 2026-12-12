@@ -36,12 +36,16 @@ slot concatenated with `recurrent-layer-activation` from the previous step:
 (input (append (input mlp) (recurrent-layer-activation mlp)))
 ```
 
-and after computing each hidden layer's activation during the forward pass, the layer whose index
-matches `(recurrent-layer mlp)` is snapshotted into that slot for next time:
+and after computing each hidden layer's activation during the forward pass, the layers designated
+by `(recurrent-layer mlp)` (an index, or since Dec. 2026 a list of indices) are collected and,
+concatenated in layer order, snapshotted into that slot for next time:
 
 ```lisp
-(when (= down (recurrent-layer mlp))
-  (setf (recurrent-layer-activation mlp) (car hidden-answer-cell)))
+(when (couche-recurrente-p mlp down)
+  (push (car hidden-answer-cell) memoire))
+...
+(when memoire
+  (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
 ```
 
 This is captured straight from `hidden-func`'s output at a chosen **hidden** layer — the actual
