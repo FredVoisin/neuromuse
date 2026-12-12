@@ -423,6 +423,14 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `logistic`, `sigmoide`, `linear`, `relu` (Dec. 2026, with its derivative in `transfer-signal-error`; also the
   neocognitron's phi), `boltzmann` (all take `:thresh :temp :learn :slope`). `random-listarray` (uniform
   ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
+  Dec. 2026, numerical robustness: everything computes in single precision (`(float x)`, literals, `(random 1.0)`),
+  where SBCL signals FLOATING-POINT-OVERFLOW once `exp` exceeds 88.7; `logistic`, `sigmoide` and `boltzmann-distr` go
+  through `logistique-stable` (old formula, bit for bit, for z >= -80; exp(z)/(1 + exp(z)) below), and
+  `boltzmann-distr` at temperature 0 is the step 1 / 1/2 / 0 (it overflowed below the threshold). `cosine` is computed
+  as |a/|a| - b/|b||^2 / 2 (1 - ab/sqrt(aa bb) cancelled to 0 under an angle of 3e-4 rad), and
+  `taux-information-predictive` as a sum of non-negative divergence terms in double precision (H(P^2) - H(P)
+  cancelled). Not changed: the logistic derivative o(1 - o) (0 once o rounds to 1.0, x >= 17) and absorption of
+  weight updates below half an ulp.
 - Matrix/vector algebra on plain lists (not CL arrays), e.g. `multiply-matrix-and-vector`,
   `multiply-two-matrices`, `add-2-matrices`, `transpose`, `hadamar-product`, `substract-2-vectors`.
 - Distance/error: `euclidian`, `euclidian-fast`, `neuromuse-distance` (historical SOM distance d(x, x*w), see `som`

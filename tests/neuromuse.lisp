@@ -14,7 +14,17 @@
   (is (binary -1 :thresh 0) 0)
   (is (sign 1 :thresh 0) 1)
   (is (sign -1 :thresh 0) -1)
-  (is (linear 2 :slope 3 :thresh 1) 5))
+  (is (linear 2 :slope 3 :thresh 1) 5)
+  (let ((anciennes (loop for x from -80 to 80 by 0.5
+                         always (= (logistic x) (/ 1 (+ 1 (exp (- x))))))))
+    (ok anciennes "logistique : memes valeurs qu'avant, bit pour bit, sur [-80, 80]"))
+  (ok (and (< 0 (logistic -100) 1e-38) (= (logistic -1000) 0.0) (= (logistic 1000) 1.0))
+      "logistique : plus de debordement de exp en simple precision (x = -100, -1000)")
+  (ok (and (= (sigmoide 100) 1.0) (< (sigmoide -100) 1e-38) (= (sigmoide 1 :slope 1) (/ (exp 1) (+ (exp 1) (exp -1)))))
+      "sigmoide : plus de debordement, valeurs d'avant pour |x| <= 80")
+  (ok (and (= (boltzmann-distr -1 0) 0.0) (= (boltzmann-distr 1 0) 1.0) (= (boltzmann-distr 0 0) 0.5)
+           (< (boltzmann-distr -5 0.01) 1e-38))
+      "boltzmann : marche a temperature nulle, plus de debordement a basse temperature"))
 
 (subtest "maths: distance & error"
   (is (euclidian (list 0 0) (list 3 4)) 5.0)
@@ -32,6 +42,9 @@
       "cosinus : meme direction, distance nulle quelle que soit la norme")
   (is (cosine (list 1 0) (list -1 0)) 2 :test #'= "cosinus : vecteurs opposes a 2")
   (is (cosine (list 0 0) (list 1 2)) 1 "cosinus : vecteur nul, distance 1")
+  (let ((vraie (- 1 (/ 1 (sqrt (+ 1 1d-8))))))  ; angle 1e-4 : 1 - cos = 5e-9
+    (ok (< (abs (- (cosine (list 1.0 1e-4) (list 1.0 0.0)) vraie)) (* 1e-3 vraie))
+        "cosinus : vecteurs presque alignes, pas de cancellation (la forme 1 - cos donnait 0)"))
   (is (euclidian (list 0 0) (list 11 0)) 11.0 :test #'=
       "sans mot-cle : distance ordinaire")
   (is (euclidian (list 0 0) (list 11 0) :side 12 :boundary :torus) 1.0 :test #'=
@@ -516,6 +529,13 @@
       (let ((pirs (mapcar (lambda (p) (nth-value 1 (information-sequence (cycle-bruite p)))) '(.5 .8 .95))))
         (ok (and (> (second pirs) (first pirs)) (> (second pirs) (third pirs)))
             "cycle plus ou moins bruite : le PIR est maximal entre l'ordre et le hasard"))))
+  (let ((*random-state* (sb-ext:seed-random-state 3)))
+    (ok (loop for n in '(4 12 24)
+              for ligne = (normaliser-comptes (loop repeat n collect (random 1.0)))
+              for p = (let ((m (make-array (list n n))))
+                        (dotimes (a n m) (loop for x in ligne for b from 0 do (setf (aref m a b) x))))
+              always (<= 0 (taux-information-predictive p) 1e-12))
+        "PIR d'une chaine sans memoire : nul (< 1e-12) et jamais negatif"))
   (let ((d (dynamique-information (append (loop repeat 40 append '(a b c d)) (loop repeat 10 append '(a c b d)))
                                   :alpha .1 :oubli .97)))
     (ok (< (first (nth 155 d)) .1) "observateur : un motif repete ne surprend plus")

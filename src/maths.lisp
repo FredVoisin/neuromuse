@@ -46,6 +46,17 @@
 (defun temp-value (temp)
   (if temp (if (< (random 1.0) temp) t nil) nil))
 
+;; En simple precision, exp deborde au-dela de 88,7 (FLOATING-POINT-OVERFLOW
+;; sous SBCL, pas l'infini) : 1/(1 + exp(-z)) echouait des z < -88, sous un
+;; seuil qu'un MLP aux grands poids atteint. Pour z >= -80 la formule reste
+;; celle de toujours, donc les valeurs bit pour bit ; en dessous, la forme
+;; equivalente exp(z)/(1 + exp(z)), qui ne peut plus deborder.
+(defun logistique-stable (z)
+  "1 / (1 + exp(-Z)) sans debordement de EXP, quel que soit Z."
+  (if (< z -80)
+      (let ((e (exp z))) (/ e (+ 1 e)))
+      (/ 1 (+ 1 (exp (- z))))))
+
 (defgeneric logistic (x &key thresh temp learn slope)
   (:documentation "Fonction 'logisitic' de x, ie. sigmoide a probabilite gaussienne."))
 
@@ -55,8 +66,8 @@
     (let ((temp-v (temp-value temp)))
       (if temp-v
         (random 1.0)
-        (/ 1 (+ 1 (exp (- (/ (- x thresh) slope)))))))
-    (/ 1 (+ 1 (exp (- (/ (- x thresh) slope)))))))
+        (logistique-stable (/ (- x thresh) slope))))
+    (logistique-stable (/ (- x thresh) slope))))
 
 (defmethod logistic ((x list) &key (thresh 0) (temp 0) (learn nil) (slope 1))
   (mapcar #'(lambda (a) (logistic a :slope slope :thresh thresh :temp temp :learn learn)) x))
@@ -72,8 +83,12 @@
   (declare (ignore learn))
   (if (temp-value temp)
       (random 1.0)
-      (/ (exp (/ (- x thresh) slope))
-	 (+ (exp (/ (- x thresh) slope)) (exp (- (/ (- x thresh) slope)))))))
+      (let ((z (/ (- x thresh) slope)))
+        ;; exp(z)/(exp(z) + exp(-z)) = logistique(2z) : meme formule qu'avant
+        ;; pour |z| <= 80, la forme stable au-dela (EXP y debordait des 88,7)
+        (if (<= (abs z) 80)
+            (/ (exp z) (+ (exp z) (exp (- z))))
+            (logistique-stable (* 2 z))))))
 
 (defmethod sigmoide ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
   (mapcar #'(lambda (a) (sigmoide a :slope slope :thresh thresh :temp temp :learn learn)) x))
@@ -117,8 +132,12 @@ src/cnn.lisp. Pure, y compris sur un vecteur (contrairement a LINEAR)."))
   (map 'vector #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
 
 (defun boltzmann-distr (x temp &optional (thresh 0))
-  (when (= 0 temp) (setf temp 1E-32))
-  (/ 1 (+ 1 (exp (/ (- (- x thresh)) temp)))))
+  "Probabilite 1 / (1 + exp(-(X - THRESH)/TEMP)). A TEMP nulle, la marche :
+1 au-dessus du seuil, 0 en dessous, 1/2 au seuil (la temperature 1e-32
+d'avant donnait 1 et 1/2, mais debordait en dessous du seuil)."
+  (if (zerop temp)
+      (cond ((> x thresh) 1.0) ((< x thresh) 0.0) (t 0.5))
+      (logistique-stable (/ (- x thresh) temp))))
 
 (defgeneric boltzmann (x &key thresh temp learn slope)
   (:documentation "Distribution de Boltzmann de probabilite de x."))
@@ -834,14 +853,21 @@ dans l'espace des entrees d'un SOM, elle code la FORME d'un spectre plutot que
 son intensite -- l'equivalent coherent de ce que NEUROMUSE-DISTANCE fait de
 facon detournee. Si l'un des deux vecteurs est nul, la direction n'est pas
 definie : la distance vaut alors 1 (aucune ressemblance), et 0 si les deux
-sont nuls."
-  (let ((ab 0) (aa 0) (bb 0))
-    (map nil (lambda (x y)
-               (incf ab (* x y)) (incf aa (* x x)) (incf bb (* y y)))
-         a b)
+sont nuls.
+
+Calculee comme |a/|a| - b/|b||^2 / 2, egale a 1 - cos(a, b) : la forme
+directe 1 - ab/sqrt(aa bb) soustrait deux nombres presque egaux quand a et b
+sont presque alignes, et perdait tous ses chiffres (en simple precision, 0
+des que l'angle passe sous 3e-4 radian, alors que la vraie distance vaut
+angle^2/2 ; mesure en dec. 2026). Ici l'erreur relative reste de l'ordre de
+la precision du calcul."
+  (let ((aa 0) (bb 0))
+    (map nil (lambda (x y) (incf aa (* x x)) (incf bb (* y y))) a b)
     (cond ((and (zerop aa) (zerop bb)) 0)
           ((or (zerop aa) (zerop bb)) 1)
-          (t (- 1 (/ ab (sqrt (* aa bb))))))))
+          (t (let ((na (sqrt aa)) (nb (sqrt bb)) (d 0))
+               (map nil (lambda (x y) (incf d (expt (- (/ x na) (/ y nb)) 2))) a b)
+               (/ d 2))))))
 
 ;; distances pour la GRILLE d'un SOM (slot GRID-DISTANCE), sur des
 ;; coordonnees de neurones, (colonne ligne) comme les renvoie 2D. La metrique
@@ -1309,13 +1335,39 @@ distribution stationnaire pi de P."
         sum (* pa (entropie (ligne-matrice p a)))))
 
 (defun taux-information-predictive (p &optional poids)
-  "PIR = H(P^2) - H(P) (Abdallah & Plumbley 2009) : l'information que le
-present apporte sur l'avenir, connaissant le passe. Nul pour une suite
-deterministe ou sans memoire, maximal entre les deux. POIDS : comme pour
-TAUX-ENTROPIE, par defaut la distribution stationnaire de P, pour les deux
-termes (celle de P^2 differe quand P est periodique)."
-  (let ((w (or poids (distribution-stationnaire p))))
-    (- (taux-entropie (multiply-two-matrices p p) w) (taux-entropie p w))))
+  "PIR (Abdallah & Plumbley 2009) : l'information que le present apporte sur
+l'avenir, connaissant le passe. Nul pour une suite deterministe ou sans
+memoire, maximal entre les deux. Avec w la distribution stationnaire de P,
+PIR = H(P^2) - H(P) ; calcule ici sous sa forme equivalente
+
+  somme_z w_z somme_x P(x|z) somme_y [a log(a/b) - a + b],
+  a = P(y|x), b = P^2(y|z)
+
+(une somme de divergences de Kullback-Leibler, les termes -a + b s'annulant
+puisque chaque ligne somme a 1), en double precision. Chaque terme
+a (r - 1 - log r), r = b/a, est >= 0 : le resultat ne peut plus sortir negatif.
+La difference de deux entropies voisines, en simple precision, perdait ses
+derniers chiffres (cancellation : PIR d'une chaine sans memoire entre -6e-8 et
+1e-7 au lieu de 0, mesure en dec. 2026). Rendu en simple precision, sauf si P
+est en double. POIDS : les w_z, par defaut la distribution stationnaire de P."
+  (let* ((n (array-dimension p 0))
+         (pd (let ((m (make-array (list n n) :element-type 'double-float)))
+               (dotimes (i n m) (dotimes (j n) (setf (aref m i j) (float (aref p i j) 1d0))))))
+         (p2 (multiply-two-matrices pd pd))
+         (w (or poids (distribution-stationnaire pd)))
+         (pir (loop for wz in w for z from 0
+                    when (plusp wz)
+                      sum (* (float wz 1d0)
+                             (loop for x below n
+                                   for pxz = (aref pd z x)
+                                   when (plusp pxz)
+                                     sum (* pxz (loop for y below n
+                                                      for a = (aref pd x y)
+                                                      for b = (max (aref p2 z y) least-positive-normalized-double-float)
+                                                      sum (if (plusp a)
+                                                              (let ((r (/ b a))) (max 0d0 (* a (- r 1 (log r)))))
+                                                              b))))))))
+    (if (and (plusp n) (typep (aref p 0 0) 'double-float)) pir (float pir 1.0))))
 
 (defun coder-sequence (sequence &key (test #'equal))
   "SEQUENCE (elements quelconques : symboles, listes, motifs...) codee en
