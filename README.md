@@ -33,11 +33,12 @@ Traditional AI frameworks treat neural networks as black boxes to be optimized. 
 1. [FAQ](#faq)
 2. [Quick Start](#quick-start)
 3. [Requirements](#requirements)
-4. [What's New](#whats-new)
-5. [Documentation](#documentation)
-6. [Contributing & TO-DO](#contributing--to-do)
-7. [Contributors](#contributors)
-8. [License](#license)
+4. [Documentation](#documentation)
+5. [Available Architectures](#available-architectures)
+6. [What's New](#whats-new)
+7. [Contributing & TO-DO](#contributing--to-do)
+8. [Contributors](#contributors)
+9. [License](#license)
 
 ## FAQ
 
@@ -147,28 +148,58 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 
 ## Available Architectures
 
+Every network is a subclass of `ann` (`src/neuromuse-main.lisp`), except `neuron`, the single cell the maps are built
+from. Files are in `src/`.
+
 **Supervised and recurrent networks**
-- **Perceptron** — Single-layer classifier (the 1999 program), with two learning rules: Rosenblatt's (default) or the margin perceptron of Calcraft et al. (`:regle :calcraft`), far more robust to noisy inputs ([doc](doc/perceptron.md), in French)
-- **MLP** — Multi-layer perceptron with backpropagation; classic supervised learning ([examples](doc/MLP-exemples.md))
-- **RMLP** — Recurrent MLP: hidden layers fed back as input at the next step (Elman, the default; [test](doc/rmlp-elman-vs-jordan.md)), the output (Jordan), or both, with optional context decay and teacher forcing ([doc](doc/mlp-recurrents.md), in French)
-- **Transformer** — A small decoder: causal multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding; trained by backpropagation in plain lists, sized for short sequences and live use
+
+| Class | File | Derives from | What it is |
+|---|---|---|---|
+| `perceptron` | `perceptron.lisp` | `ann` | Single-layer classifier (the 1999 program). Rosenblatt's rule (default) or the margin perceptron of Calcraft et al. 2009 (`:regle :calcraft`), far more robust to noisy inputs ([doc](doc/perceptron.md), in French) |
+| `mlp` | `mlp.lisp` | `ann` | Multi-layer perceptron, backpropagation. Transfer functions `logistic` (default), `relu`, `softplus`, `linear`; separate hidden and output slopes; optional hidden biases ([examples](doc/MLP-exemples.md)) |
+| `rmlp` | `mlp.lisp` | `mlp` | Recurrent MLP: hidden layers fed back at the next step (Elman, default), the output (Jordan), or both; context decay, teacher forcing ([doc](doc/mlp-recurrents.md), in French; [test](doc/rmlp-elman-vs-jordan.md)) |
+| `transformer` | `transformer.lisp` | `ann` | Small decoder: causal multi-head self-attention (Vaswani et al. 2017), pre-layer normalization, sinusoidal positions; sliding window for live use |
+| `lenet` | `cnn.lisp` | `cnn` | Convolutional network trained by backpropagation (LeCun's family): causal or centred, dilated, strided convolutions, pooling, 1D or 2D |
+| `neocognitron` | `cnn.lisp` | `cnn` | Fukushima 1980, unsupervised: S and C cell layers, shift-invariant recognition |
+
+`cnn` is the common parent of `lenet` and `neocognitron`; its architecture is data (a readable list of layers), so a
+program can generate and mutate it.
 
 **Self-organizing maps**
-- **SOM** — Kohonen self-organizing maps, square or hexagonal grids, bounded or toroidal, several input-space and grid distances ([examples](doc/SOM-exemples.md), [distances](doc/som-distances.md))
-- **ROSOM** — Recurrent oscillatory SOM: a content map and a context map whose winners synchronize over time; captures temporal patterns
 
-**Associative memories** (common parent class `memoire-associative`; [doc](doc/memoires-associatives.md), in French)
-- **auto-assoc** — One-pass auto-associator trained by the delta rule, with a pluggable learning rule; its reconstruction distance is a novelty detector, used live on stage in 2001 ([story](doc/auto-assoc-exemples.md))
-- **Hopfield** — Binary associative memory, Hebbian learning, threshold recall (2001), and five variants (Dec. 2026):
-  - `hopfield-creux` — perceptron learning rule and sparse "small-world" connectivity on a grid: far beyond Hebb's 0.138 N capacity (Calcraft, Adams & Davey 2009)
-  - `hopfield-sequence` — asymmetric Hebbian rule: each pattern recalls the next, so a sequence is replayed (Sompolinsky & Kanter 1986)
-  - `hopfield-moderne` — dense associative memory: recall is an attention layer over the stored patterns, exponential capacity (Krotov & Hopfield 2016; Ramsauer et al. 2021)
-  - `hopfield-boltzmann` — stochastic recall at a temperature: variations around the learned patterns, simulated annealing (Hinton & Sejnowski 1985)
-  - `hopfield-continu` — graded outputs between 0 and 1, patterns learned as fixed points by the delta rule (Hopfield 1984)
+| Class | File | Derives from | What it is |
+|---|---|---|---|
+| `som` | `som.lisp` | `ann` | Kohonen map: square or hexagonal grid, bounded or toroidal, several input-space and grid distances ([examples](doc/SOM-exemples.md), [distances](doc/som-distances.md)) |
+| `rosom` | `rosom.lisp` | `som` | Recurrent oscillatory SOM (Kaipainen & Ilmonen 2003): a content map and a context map whose winners synchronize over time |
 
-**Analysis** — The *information dynamics* of any network as it plays (Abdallah & Plumbley 2009): surprise, uncertainty and predictive information of its successive states (SOM winners, decisions, recalled memories), in real time or over a whole sequence; an `observateur` agent listens to notes, frames or another network over OSC and sends its surprise back ([doc](doc/dynamique-information.md), in French).
+`som` also has optional modes on the same class: STDP on its input synapses (multiplicative or additive rule),
+comparison of the weights with a trace of past inputs (the map sees the order of recent events), and
+integrate-and-fire response (`:reponse :potentiel`).
 
-All of them share the same conventions: `learn` makes one step and returns the network, networks can be traced (`trace-activation`), drawn as graphs (`write-dot`, Graphviz) and, for MLP, SOM and the associative memories, watched live in the Ltk window. MLP, SOM and transformer networks can be driven in real time over UDP or Open Sound Control (the transformer frame by frame, in a sliding window).
+**Associative memories** (common parent class `memoire-associative`, `hopfield.lisp`; [doc](doc/memoires-associatives.md), in French)
+
+| Class | File | Derives from | What it is |
+|---|---|---|---|
+| `auto-assoc` | `auto-assoc.lisp` | `memoire-associative` | Linear auto-associator trained by the delta rule (2001), pluggable learning rule; its reconstruction distance is a novelty detector, used live on stage in 2001 ([story](doc/auto-assoc-exemples.md)) |
+| `hopfield` | `hopfield.lisp` | `memoire-associative` | Classic Hopfield net: Hebbian learning, threshold recall |
+| `hopfield-creux` | `hopfield.lisp` | `hopfield` | Perceptron learning rule and sparse "small-world" connectivity: far beyond Hebb's 0.138 N capacity (Calcraft, Adams & Davey 2009) |
+| `hopfield-sequence` | `hopfield.lisp` | `hopfield-creux` | Asymmetric Hebbian rule: each pattern recalls the next, so a sequence is replayed (Sompolinsky & Kanter 1986) |
+| `hopfield-moderne` | `hopfield.lisp` | `hopfield` | Dense associative memory: recall is an attention layer over the stored patterns (Krotov & Hopfield 2016; Ramsauer et al. 2021) |
+| `hopfield-boltzmann` | `hopfield.lisp` | `hopfield` | Stochastic recall at a temperature, optional annealing (Hinton & Sejnowski 1985) |
+| `hopfield-continu` | `hopfield.lisp` | `hopfield` | Hopfield 1984: graded outputs between 0 and 1, continuous dynamics, learned fixed points |
+
+**Not networks, but built on them**
+- `observateur` (`observateur.lisp`, derives from `ann`) — the *information dynamics* of any network as it plays
+  (Abdallah & Plumbley 2009): surprise, uncertainty and predictive information of its successive states (SOM winners,
+  decisions, recalled memories), in real time or over a whole sequence; it listens to notes, frames or another
+  network over OSC and sends its surprise back ([doc](doc/dynamique-information.md), in French).
+- `agent` (`agent.lisp`, not an `ann`) — a container that embeds several networks and passes its settings down to
+  them (temperature, noise, verbosity...), from the REPL or over OSC.
+
+All of them share the same conventions: `learn` makes one step and returns the network, networks can be traced
+(`trace-activation`), drawn as graphs (`write-dot`, Graphviz) and, for MLP, SOM and the associative memories, watched
+live in the Ltk window. MLP, SOM and transformer networks can be driven in real time over UDP or Open Sound Control
+(the transformer frame by frame, in a sliding window).
 
 ## What's New
 
@@ -199,7 +230,6 @@ Open issues and PRs welcome. Known items:
 - High level human like grammar for designing (on the way)
 - Genetic Programing (on the way)
 - Graphical representions of transformers' net  
-- Extend explicitely `rmlp` to support Jordan-style recurrence alongside Elman
 - Investigate GPU optimization under modern CUDA (previous attempts hit platform limits - outdated Nvidia GPU on good old ROG laptop)
 
 ## Contributors
