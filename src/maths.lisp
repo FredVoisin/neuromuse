@@ -131,6 +131,31 @@ src/cnn.lisp. Pure, y compris sur un vecteur (contrairement a LINEAR)."))
 (defmethod relu ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
   (map 'vector #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
 
+(defun softplus-stable (z)
+  "log(1 + exp(Z)) sans debordement ni perte : Z + log(1 + exp(-Z)) pour Z > 0,
+exp(Z) sous -15 (ecart relatif < exp(Z)/2 < 2e-7)."
+  (cond ((> z 0) (+ z (log (+ 1 (exp (- z))))))
+        ((< z -15) (exp z))
+        (t (log (+ 1 (exp z))))))
+
+(defgeneric softplus (x &key thresh temp learn slope)
+  (:documentation "Version douce de RELU, memes arguments : log(1 + exp(slope . x - thresh)).
+Vaut RELU loin du seuil, arrondit l'angle (a peu pres la courbe frequence-courant
+d'un neurone bruite) ; sa derivee est la logistique, slope . sigma(slope . x - thresh),
+jamais nulle : pas de cellule « morte » (Dugas et al. 2001)."))
+
+(defmethod softplus ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (declare (ignore learn))
+  (if (temp-value temp)
+      (random 1.0)
+      (softplus-stable (- (* slope x) thresh))))
+
+(defmethod softplus ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (softplus a :thresh thresh :slope slope :temp temp :learn learn)) x))
+
+(defmethod softplus ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+  (map 'vector #'(lambda (a) (softplus a :thresh thresh :slope slope :temp temp :learn learn)) x))
+
 (defun boltzmann-distr (x temp &optional (thresh 0))
   "Probabilite 1 / (1 + exp(-(X - THRESH)/TEMP)). A TEMP nulle, la marche :
 1 au-dessus du seuil, 0 en dessous, 1/2 au seuil (la temperature 1e-32
@@ -1188,7 +1213,9 @@ avant -- la derivee depend de la pente, qu'on peut faire varier (OSC, GP) :
    o (1 - o) / slope (HIDDEN-SIGNAL-ERROR), moins exact en saturation ;
  - #'linear, slope . s - thresh : ERROR . slope ;
  - #'relu, max(0, slope . s - thresh) : ERROR . slope la ou l'activation est
-   positive, 0 ailleurs.
+   positive, 0 ailleurs ;
+ - #'softplus, log(1 + exp(slope . s - thresh)) : ERROR . slope . sigma(slope . s
+   - thresh), depuis SOMMES ; sans SOMMES, depuis la sortie a : sigma = 1 - exp(-a).
 Avant dec. 2026 la pente etait ignoree (derivee de la pente 1)."
   (cond ((eq fun #'logistic)
          (if sommes
@@ -1197,6 +1224,10 @@ Avant dec. 2026 la pente etait ignoree (derivee de la pente 1)."
              (multiply-vector (/ 1 slope) (hidden-signal-error activation error))))
         ((eq fun #'linear) (mapcar #'(lambda (e) (* slope e)) error))
         ((eq fun #'relu) (mapcar #'(lambda (a e) (if (plusp a) (* slope e) 0.0)) activation error))
+        ((eq fun #'softplus)
+         (if sommes
+             (mapcar #'(lambda (s e) (* e slope (logistique-stable (- (* slope s) thresh)))) sommes error)
+             (mapcar #'(lambda (a e) (* e slope (- 1 (exp (- a))))) activation error)))
         (t (error "Pas de derivee connue pour la fonction de transfert ~S." fun))))
 
 (defun with-bias (x)

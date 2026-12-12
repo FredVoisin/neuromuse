@@ -434,7 +434,11 @@ reaches it; it exports its own entry points from its `defpackage`.)
 `src/maths.lisp` — the numerical/matrix core:
 - Activation/transfer functions as generics dispatching on `number`/`list`/`vector`: `binary`, `sign`,
   `logistic`, `sigmoide`, `linear`, `relu` (Dec. 2026, with its derivative in `transfer-signal-error`; also the
-  neocognitron's phi), `boltzmann` (all take `:thresh :temp :learn :slope`). `random-listarray` (uniform
+  neocognitron's phi), `softplus` (Dec. 12, 2026: log(1 + exp(slope x - thresh)), the smooth relu, same arguments;
+  `softplus-stable`; derivative slope sigma(slope s - thresh) from the sums), `boltzmann` (all take `:thresh :temp
+  :learn :slope`). Beware: an mlp has ONE `slope` slot for its hidden layers and its output, and it divides in
+  `logistic` but multiplies in `relu`/`softplus`/`linear`: with relu hidden layers and a logistic output, the two
+  cancel exactly for one hidden layer. `random-listarray` (uniform
   ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
   Dec. 2026, numerical robustness: everything computes in single precision (`(float x)`, literals, `(random 1.0)`),
   where SBCL signals FLOATING-POINT-OVERFLOW once `exp` exceeds 88.7; `logistic`, `sigmoide` and `boltzmann-distr` go
