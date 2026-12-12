@@ -43,7 +43,7 @@ Traditional AI frameworks treat neural networks as black boxes to be optimized. 
 ## FAQ
 
 - **Can I use this for real-time music applications?**  
-Yes. The list-based matrix code is ~40× faster than GPU-accelerated alternatives at neuromuse's actual network sizes. See the benchmark in [examples/benchmark-mgl-mat.lisp](examples/benchmark-mgl-mat.lisp). If it runs on any CPU with large models, the code can also by easily adapted for GPU (see below, Contributing).
+Yes. It was built to play live in concert. The list-based matrix code is ~40× faster than GPU-accelerated alternatives at neuromuse's actual network sizes (see the benchmark in [examples/benchmark-mgl-mat.lisp](examples/benchmark-mgl-mat.lisp)).
 
 - **Can I use this for teaching AI?**  
 Yes, you can. Freely. Suggestions and contributions are welcome! Even if you don't trust your computer (on what computer experiments can and cannot show, see Peitgen, Jürgens & Saupe, [*Chaos and Fractals*, p. 37](https://doi.org/10.1007/b97624)).
