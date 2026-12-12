@@ -100,7 +100,10 @@ instead of passing them through to the call below."
             (setf (input rosom) v)
             (let ((*standard-output* null-out))
               (learn rosom))
-            (car (find-winner rosom))))))
+            ;; LEARN's own winner (since Dec. 2026 it is kept in WINNER):
+            ;; FIND-WINNER after LEARN would answer for the next step, the
+            ;; context having moved on.
+            (winner rosom)))))
 
 (format t "~&Training on ~a periods (~a steps each, ~a steps total)...~%"
         *training-periods* *n-samples* (* *training-periods* *n-samples*))

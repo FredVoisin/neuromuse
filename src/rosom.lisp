@@ -133,24 +133,63 @@ longueur des synapses comme SOM, puisque (net self) est
 ; (activation titi)
 
 
-(defmethod find-winner ((self rosom) &key (equality #'=) (inf #'<))
-  ;; loop bound is the neuron count (CADR of TOPOLOGY, as everywhere else
-  ;; in this file), not the input size (CAR) -- using CAR here walked past
-  ;; the end of the neuron list into NIL neurons.
+;; Le gagnant du ROSOM, le meme pour LEARN et FIND-WINNER (Dec. 2026). Avant,
+;; FIND-WINNER comparait l'entree a l'activation x*w (la distance historique de
+;; la SOM, cf. NEUROMUSE-DISTANCE) sans le contexte, quand LEARN prenait la
+;; reponse ci-dessous : les deux pouvaient designer deux cellules differentes
+;; pour la meme entree.
+(defun rosom-gagnant (rosom)
+  "Cellule gagnante du ROSOM pour (INPUT ROSOM) et son contexte courant, sans
+rien modifier. Reponse de la cellule k :
+  max(0, 1 - d_contenu)^CONTENT-ON * max(0, 1 - d_contexte)^CONTEXT-ON * (1 - 1/A_k),
+d = distance euclidienne poids-entree plus le bruit de TEMP-SOM / TEMP-ROSOM, A_k
+le temps ecoule depuis la derniere victoire de k (INPUT-CONTEXT). Les deux
+premiers facteurs sont bornes a 0 : sans cette borne, deux distances
+superieures a 1 donnaient un produit positif, et une cellule loin de l'entree
+sur les deux cartes pouvait gagner. Quand aucune reponse n'est positive (au
+premier pas, ou des distances toutes superieures a 1), la cellule la plus proche
+de l'entree, tiree au hasard seulement entre ex aequo exacts -- au lieu d'une
+cellule tiree au hasard parmi toutes. Rend (values k reponse)."
+  (let* ((input (input rosom))
+         (n (cadr (topology rosom)))
+         (w-som (car (net rosom)))
+         (w-rosom (cadr (net rosom)))
+         (context (coerce (loop for c in (input-context rosom) collect (third c)) 'vector))
+         (temp-som (temp-som rosom))
+         (temp-rosom (temp-rosom rosom))
+         (content-on (content-on rosom))
+         (context-on (context-on rosom))
+         (winner '(-1 0))
+         (dmin nil)
+         (proches '()))
+    (loop for k from 0 to (1- n)
+          do (let* ((d (+ (euclidian (contentn w-som k) input)
+                          (- (/ temp-som 2) (rand temp-som))))
+                    (content-response (max 0 (- 1 d)))
+                    (context-response (max 0 (- 1 (+ (euclidian (contentn w-rosom k) context)
+                                                     (- (/ temp-rosom 2) (rand temp-rosom))))))
+                    (response (* (expt content-response content-on)
+                                 (expt context-response context-on)
+                                 (- 1 (/ 1 (car (elt (input-context rosom) k)))))))
+               (when (> response (cadr winner))
+                 (setf winner (list k response)))
+               (cond ((or (null dmin) (< d dmin)) (setf dmin d proches (list k)))
+                     ((= d dmin) (push k proches)))))
+    (if (minusp (car winner))
+        (values (if (rest proches)
+                    (nth (random (length proches)) (reverse proches))
+                    (first proches))
+                0)
+        (values (first winner) (second winner)))))
+
+(defmethod find-winner ((self rosom) &key equality inf)
+  "(k reponse) : la cellule que LEARN choisirait maintenant (ROSOM-GAGNANT), sans
+rien apprendre ni avancer le contexte. Apres un LEARN, le contexte a avance :
+le gagnant de ce pas est alors dans (WINNER SELF), pas dans FIND-WINNER.
+EQUALITY et INF, gardes pour la signature de SOM, sont ignores."
+  (declare (ignore equality inf))
   (check-shape self :input (input self))
-  (let ((win '((-1 696969))) (som (car (net self))) (vector (input self)))
-    (loop for k from 0 to (1- (cadr (topology self)))
-          do
-          (let ((dist (euclidian vector (activation self :n k))))
-            (if (funcall inf dist (cadar win))
-              (setf win (list (list k dist)))
-              (when (or (funcall equality dist (cadar win))
-                    (funcall inf dist (cadar win)))
-                (setf win (append win (list (list k dist)) ))
-                ))))
-    (if (> (length win) 1)
-      (nth (random (length win)) win)
-      (car win))))
+  (multiple-value-list (rosom-gagnant self)))
 
 ; (find-winner titi)
 
@@ -175,10 +214,7 @@ longueur des synapses comme SOM, puisque (net self) est
         (radius (radius self))
         (learn (learn-fact self))
         (entrainement-rate (entrainement-rate self))
-        (temp-som (temp-som self))
-        (temp-rosom (temp-rosom self))
-        (content-on (content-on self))
-        (context-on (context-on self))
+        ;; TEMP-SOM, TEMP-ROSOM, CONTENT-ON, CONTEXT-ON : lus par ROSOM-GAGNANT
         (verbose (verbose self)))
   (let ((netrosom (net rosom))
 	(n (cadr (topology rosom))) ;(n (array-dimension (car netrosom) 0))
@@ -186,10 +222,7 @@ longueur des synapses comme SOM, puisque (net self) est
 	w-som  ;; W
 	context  ;; S
 	w-rosom ;; V
-	(winner '(-1 0))
-	content-response
-	context-response
-	response
+	winner
 					;(winner ;(winner input netrosom))
 					;(coord-w (2d (car winner) n))
 	voisins
@@ -200,20 +233,9 @@ longueur des synapses comme SOM, puisque (net self) est
 	  context (coerce
 		   (loop for c in (input-context rosom) collect (third c))
 		   'vector))
-    (loop for n from 0 to (1- n)
-          do
-          (setf  
-           content-response (- 1 (+ (euclidian (contentn w-som n) input )
-                                          (- (/ temp-som 2) (rand temp-som))))
-           context-response (- 1 (+ (euclidian (contentn w-rosom n) context )
-                                          (- (/ temp-rosom 2) (rand temp-rosom))))
-           response (* (expt content-response content-on)
-		       (expt context-response context-on)
-		       (- 1 (/ 1 (car (elt (input-context rosom) n))))))
-                  (when (> response (cadr winner))
-                      (setf winner (list n response))))
-       (when (minusp (car winner)) (setf winner (list (rand n) (cadr winner))))
+    (setf winner (multiple-value-list (rosom-gagnant rosom)))
        (conteur (car winner) rosom)  ;;<---
+       (setf (winner rosom) (car winner))
        ;;; voila, on a fixe ici les frequences et phases du rosom
        ;; VOISINS wants the grid width (not the neuron count N) as its third
        ;; argument -- matching how SOM's own LEARN method (src/som.lisp)
@@ -290,6 +312,8 @@ longueur des synapses comme SOM, puisque (net self) est
        ;; voila
        (setf (epoch rosom) (1+ (epoch rosom)))
        (when verbose (format t "~%epoch : ~S~%"  (epoch rosom)))
+       ;; ligne de resume : seulement si VERBOSE (elle s'imprimait a chaque appel)
+       (when verbose
        (let* ((wn (nth (car winner) w-som))
 	      (winner-rep  (loop for i from 0 to (1- (length input))
 				 collect
@@ -297,7 +321,7 @@ longueur des synapses comme SOM, puisque (net self) est
 	      (max (apply #'max winner-rep)))
 	 (format t "~2D : ~S~%"
 		 (car winner)
-		 (mapcar #'(lambda (x) (if (< x max) 0 1)) winner-rep)))
+		 (mapcar #'(lambda (x) (if (< x max) 0 1)) winner-rep))))
        (values rosom))))  ;; le rosom appris (= self), pour pouvoir le reinjecter dans une fonction
 
 (defmethod edges ((self rosom))

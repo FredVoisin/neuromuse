@@ -667,6 +667,27 @@
     (setf (input r) (coerce (list 0.1 0.5 0.9) 'vector))
     (is (length (activation r)) 4 "one activation value per content neuron")))
 
+(subtest "rosom: gagnant borne, sans tirage au hasard, silencieux"
+  (let ((*random-state* (sb-ext:seed-random-state 5))
+        (r (make-instance 'rosom :name 'rosom-gagnant-test)))
+    (init r :size 4 :input 3)
+    ;; poids de contenu : cellule 2 tout pres de l'entree, les autres loin
+    (loop for nr in (first (net r)) for k from 0
+          do (dolist (syn (net nr))
+               (setf (cadr syn) (if (= k 2) 0.0 (* 3.0 (1+ k))))))
+    (setf (input r) (vector 0.1 0.1 0.1)
+          ;; contexte loin de tous les poids de contexte (distances > 1)
+          (input-context r) (loop repeat 4 collect (list 3 1 1)))
+    (dolist (nr (second (net r)))
+      (dolist (syn (net nr)) (setf (cadr syn) 5.0)))
+    (is (first (find-winner r)) 2
+        "toutes les reponses nulles : la cellule la plus proche de l'entree, pas une cellule au hasard ni une cellule loin sur les deux cartes")
+    (is (second (find-winner r)) 0 "sa reponse est 0")
+    (let ((avant (first (find-winner r)))
+          (sortie (with-output-to-string (*standard-output*) (learn r))))
+      (is (winner r) avant "LEARN choisit le meme gagnant que FIND-WINNER et le range dans WINNER")
+      (is sortie "" "LEARN n'imprime rien sans VERBOSE"))))
+
 (subtest "nodes/edges: vue graphe generique sur (net ANN)"
   (make-mlp graph-mlp-test 2 1 2)
   (is (length (nodes graph-mlp-test)) 5 "2 entrees + 2 cachees + 1 sortie")

@@ -153,7 +153,10 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   asymmetric Hebb, `net[j][i] += xi_i(t) xi_j(t-1)/k`, Sompolinsky & Kanter 1986; `apprendre-suite`, `rejouer`),
   `hopfield-boltzmann` (inherited Hebb `learn`, stochastic asynchronous Glauber recall at temperature `temp` through
   `boltzmann`; `echantillonner` with an optional annealing schedule). `rappeler` (iterate to a fixed point) and
-  `energie` are defined on `hopfield` itself. `hopfield-continu` (Hopfield 1984, graded 0..1 outputs through `logistic` of slope
+  `energie` are defined on `hopfield` itself. `run-hopfield` (on `hopfield`, inherited by `hopfield-creux` and
+  `hopfield-sequence`) coerces its input to a vector first (Dec. 12, 2026): it read a list with `elt` in its double
+  loop, and `hopfield-creux` passes the list from `bipolaire`, so recall was cubic in the cell count (11 min to replay
+  1052 cells); same sums in the same order (j from n-1 down to 0, like the old `(apply #'+ temp)`), bit for bit. `hopfield-continu` (Hopfield 1984, graded 0..1 outputs through `logistic` of slope
   `gain`, Euler dynamics `v += pas-temps (-v + g(W v + b))` to a fixed point): patterns are learnt as fixed points
   by a delta rule, the same `learning-rule` slot and `(w ti oi xj l)` signature as `auto-assoc` (default
   `widrow-hoff`), zero diagonal, learnt biases; `symetrique` (default nil) symmetrizes W after each step -- measured:
@@ -356,6 +359,15 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   `(learn a-rosom)` fell through to `som`'s own method and failed deep inside `find-winner` with a
   confusing "no applicable method for `ID`" error, since `(net rosom)` isn't a flat neuron list — same
   problem `rosom`'s `gui-snapshot`/`activation-state`/`save` methods guard against explicitly, below.)
+  Dec. 12, 2026: the winner is chosen by one function, `rosom-gagnant`, for both `learn` and `find-winner` (which
+  used to compare the input to the activation x*w, without the context, and could name another cell). Response
+  max(0, 1 - d_content)^content-on x max(0, 1 - d_context)^context-on x (1 - 1/A): the two similarities are clipped
+  at 0 (two distances > 1 used to give a positive product, so a cell far from the input on both maps could win);
+  when no response is positive (always at the first step, A = 1 everywhere), the cell nearest the input, random only
+  among exact ties (it used to be a random cell). Bit for bit as before whenever the old code had a positive response
+  (checked over 300 steps with noise: winners, both maps' weights, context). `learn` stores the index in `winner` and
+  prints its summary line only when `verbose`; `find-winner` returns `(k response)` and does not advance the context,
+  so after `learn` read `(winner r)` (`examples/rosom-sine-demo.lisp` does).
 
 - `src/fidelite.lisp`, optional system `neuromuse/fidelite` (depends on `:refrains`, Fred's GPL-3.0
   morphology library, `~/projets/refrains`; kept out of the core like `neuromuse/gui`): fidelity of a played

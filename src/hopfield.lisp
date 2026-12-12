@@ -190,14 +190,22 @@ SELF, comme tout LEARN."
 * IN[j])) -- IN par defaut (input self). Ecrit et renvoie (output self),
 meme convention que RUN-MLP/RUN-PERCEPTRON."
   (check-shape self :input (or in (input self)))
-  (let* ((input (or in (input self)))
+  ;; IN en vecteur une fois pour toutes : lu par ELT dans la double boucle, une
+  ;; liste (celle que BIPOLAIRE rend pour HOPFIELD-CREUX et ses sous-classes)
+  ;; rendait le rappel cubique en nombre de cellules (11 min pour 1052 cellules,
+  ;; 2 s ensuite). La somme se fait de j = n-1 a 0, dans l'ordre de l'ancien
+  ;; (APPLY #'+ TEMP) sur la liste empilee, et sans APPLY (CALL-ARGUMENTS-LIMIT) :
+  ;; memes flottants, au bit pres.
+  (let* ((input (coerce (or in (input self)) 'vector))
+         (n (length input))
          (tnet (net self))
          (v (list)))
-    (dotimes (i (length input))
-      (let ((temp (list)))
-        (dotimes (j (length input))
-          (push (* (aref tnet j i) (elt input j)) temp))
-        (push (binary (apply #'+ temp)) v)))
+    (dotimes (i n)
+      (push (binary (let ((s 0))
+                      (loop for j from (1- n) downto 0
+                            do (setf s (+ s (* (aref tnet j i) (aref input j)))))
+                      s))
+            v))
     (setf (output self) (coerce (nreverse v) 'vector))))
 
 ;;; ------------------------------------------------------------------
