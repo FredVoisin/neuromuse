@@ -132,10 +132,38 @@ le slot BIAIS vaut T, les cree nuls."
 entree constante 1, par ACCUMULATE-WEIGHTS (donc RADIUS aussi)."
   (mapcar #'car (accumulate-weights (mapcar #'list biais) (list signal) (list (list 1.0)) n :radius radius)))
 
-(defmacro make-MLP (name in out &rest hid)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun separer-tailles-options (hid)
+    "Les tailles des couches cachees de HID (ce qui precede le premier
+mot-cle), puis les options (le reste), pour MAKE-MLP et MAKE-RMLP."
+    (let ((k (position-if #'keywordp hid)))
+      (values (subseq hid 0 k) (when k (subseq hid k)))))
+
+  (defun forme-fonction (f)
+    "La forme qui designe la fonction F, ecrite RELU, 'RELU ou #'RELU."
+    (cond ((symbolp f) `(function ,f))
+          ((and (consp f) (eq (car f) 'quote)) `(function ,(second f)))
+          (t f)))
+
+  (defun initargs-fonctions (options)
+    "Les initargs :HIDDEN-FUN / :OUT-FUN tires des OPTIONS de MAKE-MLP."
+    (loop for (cle valeur) on options by #'cddr
+          unless (member cle '(:hidden-fun :out-fun))
+            do (error "make-mlp : option inconnue ~S (attendues : :hidden-fun, :out-fun)." cle)
+          append (list cle (forme-fonction valeur)))))
+
+(defmacro make-MLP (name in out &rest hid-et-options)
+  "Un mlp NAME a IN entrees, OUT sorties et des couches cachees de tailles
+donnees, puis, en option, les fonctions de transfert des couches cachees et de
+la sortie (LOGISTIC par defaut), ecrites RELU, 'RELU ou #'RELU :
+  (make-MLP xor 2 1 3)
+  (make-MLP net 3 1 8 8 :hidden-fun relu :out-fun logistic)
+La pente SLOPE vaut 1.0 par defaut, quelle que soit la fonction ; OUT-SLOPE vaut
+NIL, la sortie suit alors SLOPE (1.0 aussi). Les deux se reglent par SETF."
   ;; expands to CODE that builds the instance at load/run time (not a
   ;; literal instance spliced into the expansion) so this works both
   ;; interpreted at the REPL and under compile-file/ASDF.
+  (multiple-value-bind (hid options) (separer-tailles-options hid-et-options)
   (cond ((not (boundp name))
          `(defvar ,name
             (make-instance 'mlp
@@ -145,6 +173,7 @@ entree constante 1, par ACCUMULATE-WEIGHTS (donc RADIUS aussi)."
               :out-size ,out
               :last-error 1000
               :net (apply #'init-mlp-net (append (list ,in ,out) ',hid))
+              ,@(initargs-fonctions options)
               :creation-date (get-universal-time))))
         ((ann-p (symbol-value name))
          (warning-msg (format nil "~S already exists ! ~S"
@@ -160,7 +189,8 @@ entree constante 1, par ACCUMULATE-WEIGHTS (donc RADIUS aussi)."
               :out-size ,out
               :last-error 1000
               :net (apply #'init-mlp-net (append (list ,in ,out) ',hid))
-              :creation-date (get-universal-time))))))
+              ,@(initargs-fonctions options)
+              :creation-date (get-universal-time)))))))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -436,7 +466,7 @@ amorti par AMORTISSEMENT. NIL si rien n'est reinjecte."
   (declare (ignore valeur))
   (setf (meme-pas self) nil))
 
-(defmacro make-rMLP (name in out recurrent-layer &rest hid) ;; h0 =0
+(defmacro make-rMLP (name in out recurrent-layer &rest hid-et-options) ;; h0 =0
   "Un rmlp NAME a IN entrees, OUT sorties et des couches cachees de tailles
 HID. RECURRENT-LAYER : l'indice de la couche cachee reinjectee (0 = la
 premiere ; Elman), :SORTIE (Jordan), ou une liste, ecrite telle quelle ou
@@ -445,9 +475,12 @@ citee :
   (make-rMLP r 4 2 (0 1) 12 12)     ; deux couches, toutes deux reinjectees
   (make-rMLP r 4 2 :sortie 12)      ; Jordan : la sortie reinjectee
   (make-rMLP r 4 2 (0 :sortie) 12)  ; Elman + Jordan
+Apres les tailles, comme pour MAKE-MLP, les fonctions de transfert :
+  (make-rMLP r 4 2 0 12 :hidden-fun relu :out-fun logistic)
 AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
   ;; see make-MLP: expands to CODE that builds the instance at load/run
   ;; time, rather than splicing a literal instance into the expansion.
+  (multiple-value-bind (hid options) (separer-tailles-options hid-et-options)
   (let ((r (if (and (consp recurrent-layer) (not (eq (car recurrent-layer) 'quote)))
                `',recurrent-layer
                recurrent-layer)))
@@ -460,6 +493,7 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
                 :recurrent-layer ,r
                 :recurrent-layer-activation (make-list (rmlp-taille-memoire ,r ',hid ,out) :initial-element 0)
                 :net (apply #'init-mlp-net (append (list (+ ,in (rmlp-taille-memoire ,r ',hid ,out)) ,out) ',hid))
+                ,@(initargs-fonctions options)
                 :creation-date (get-universal-time))))
       (cond ((not (boundp name))
              `(defvar ,name ,(construire)))
@@ -469,7 +503,7 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
                                   (type-of (symbol-value name))
                                   name)))
             (t
-             `(setf ,name ,(construire)))))))
+             `(setf ,name ,(construire))))))))
 
 (defun couche-recurrente-p (mlp couche)
   "Vrai si l'activation de la couche cachee COUCHE de MLP est reinjectee

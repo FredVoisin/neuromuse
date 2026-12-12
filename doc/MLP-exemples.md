@@ -56,10 +56,13 @@ This creates a multi-layer perceptron with:
 - **`verbose`**: Print progress during training.
 - **`threshold`**: Stop training when error drops below this.
 - **`hidden-fun`** / **`out-fun`** (transfer functions of the hidden layers / of the output, `#'logistic`
-  by default): `#'logistic`, `#'relu`, `#'softplus` (the smooth relu) or `#'linear`, set with `setf`,
-  e.g. `(setf (hidden-fun net) #'relu)`. `make-mlp` does not take them as arguments.
-- **`slope`** / **`out-slope`**: the slope of the hidden layers / of the output; `out-slope` is `nil` by
-  default, and the output then uses `slope`. The slope divides in `logistic` (σ((x − thresh)/slope): a
+  by default): `#'logistic`, `#'relu`, `#'softplus` (the smooth relu) or `#'linear`. Give them to
+  `make-mlp` (or `make-rmlp`) after the hidden layer sizes, written `relu`, `'relu` or `#'relu`:
+  `(make-mlp net 3 1 8 8 :hidden-fun relu :out-fun logistic)`; or set them later with `setf`,
+  e.g. `(setf (hidden-fun net) #'relu)`.
+- **`slope`** / **`out-slope`**: the slope of the hidden layers / of the output. `slope` is 1.0 by
+  default, whatever the function (with the default `logistic`, that is σ(x)); `out-slope` is `nil` by
+  default, and the output then uses `slope`, so 1.0 too. The slope divides in `logistic` (σ((x − thresh)/slope): a
   smaller slope is steeper) but multiplies in `relu`, `softplus` and `linear`. When the hidden layers and
   the output use different functions, set `out-slope`: otherwise changing `slope` changes the output
   the opposite way (with relu hidden layers and a logistic output, the two effects cancel for one hidden

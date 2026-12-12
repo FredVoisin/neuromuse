@@ -347,6 +347,18 @@
       (let ((*standard-output* (make-broadcast-stream))) (clear b))
       (is (biais-mlp b) '((0.0 0.0 0.0) (0.0 0.0)) "clear remet les biais a zero" :test #'equal))))
 
+(subtest "make-mlp, make-rmlp : fonctions de transfert en options"
+  (make-mlp mlp-fun-test 3 1 8 8 :hidden-fun relu :out-fun #'linear)
+  (is (list (hidden-fun mlp-fun-test) (out-fun mlp-fun-test) (hidden-size mlp-fun-test))
+      (list #'relu #'linear '(8 8)) "make-mlp : :hidden-fun relu, :out-fun #'linear, tailles (8 8)" :test #'equal)
+  (make-mlp mlp-fun-defaut-test 2 1 3)
+  (is (list (hidden-fun mlp-fun-defaut-test) (out-fun mlp-fun-defaut-test))
+      (list #'logistic #'logistic) "make-mlp sans option : logistic" :test #'equal)
+  (make-rmlp rmlp-fun-test 3 2 (0 :sortie) 4 :hidden-fun 'softplus)
+  (is (list (hidden-fun rmlp-fun-test) (out-fun rmlp-fun-test) (hidden-size rmlp-fun-test))
+      (list #'softplus #'logistic '(4)) "make-rmlp : :hidden-fun 'softplus" :test #'equal)
+  (is-error (macroexpand-1 '(make-mlp mlp-fun-erreur-test 2 1 3 :fonction relu)) 'error "option inconnue : erreur"))
+
 (subtest "rmlp: construction and run"
   (make-rmlp rmlp-test 2 1 0 3)
   (is (recurrent-layer rmlp-test) 0)
