@@ -291,7 +291,7 @@ l'appelant)."
 ;; counterparts and STRUCTURE-SLOT-NAMES (its one helper).
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Elman recurrent MLP
+;; Recurrent MLP : Elman, Jordan, ou les deux (doc/mlp-recurrents.md)
 
 (defclass rMLP (mlp)
   ((recurrent-layer
@@ -299,32 +299,104 @@ l'appelant)."
     :initarg :recurrent-layer
     :reader recurrent-layer
     :accessor recurrent-layer
-    :type (or integer list)
-    :documentation "La couche cachee (indice, 0 = la premiere) dont l'activation
-est recopiee et ajoutee a l'entree du pas suivant ; ou une liste d'indices :
-leurs activations, dans l'ordre des couches, mises bout a bout.")
+    :type (or integer symbol list)
+    :documentation "Ce qui est recopie dans le contexte, ajoute a l'entree du pas
+suivant : l'indice d'une couche cachee (0 = la premiere ; Elman 1990), :SORTIE
+(la sortie du reseau ; Jordan 1986), ou une liste des deux, p. ex. (0 :SORTIE)
+(Elman + Jordan). Contexte = les couches cachees designees dans l'ordre des
+couches, puis la sortie, mises bout a bout.")
    (recurrent-layer-activation
     :initform nil
     :initarg :recurrent-layer-activation
     :reader recurrent-layer-activation
     :accessor recurrent-layer-activation
-    :type list) )
-  (:documentation "Elman Recurrent Multi-Layer Perceptron."))
+    :type list
+    :documentation "Le contexte qui entrera au pas suivant.")
+   (amortissement
+    :initform 0
+    :initarg :amortissement
+    :accessor amortissement
+    :documentation "mu : contexte <- mu . contexte + (1 - mu) . activation recopiee.
+0 (defaut) : simple copie, comme toujours ; vaut pour Elman et pour Jordan.")
+   (forcage
+    :initform nil
+    :initarg :forcage
+    :accessor forcage
+    :documentation "Vrai : a l'apprentissage (LEARN), la part :SORTIE du contexte
+recoit la cible GOAL plutot que la sortie calculee (teacher forcing, Williams et
+Zipser 1989) ; au jeu (RUN-MLP), toujours la sortie. Sans effet sur Elman.")
+   (bruit-forcage
+    :initform 0
+    :initarg :bruit-forcage
+    :accessor bruit-forcage
+    :documentation "Ecart-type d'un bruit gaussien ajoute a la cible forcee, pour
+que le reseau ne se contente pas de recopier son contexte.")
+   (contexte-utilise
+    :initform nil
+    :accessor contexte-utilise
+    :documentation "Le contexte qu'a utilise le dernier LEARN (pour RUN-MLP sur le meme pas).")
+   (meme-pas
+    :initform nil
+    :accessor meme-pas
+    :documentation "Vrai apres LEARN, jusqu'a une nouvelle entree (SETF INPUT) ou un
+RUN-MLP : ce RUN-MLP recalcule alors le pas de LEARN, avec son contexte, sans
+avancer la memoire."))
+  (:documentation "Recurrent Multi-Layer Perceptron : Elman (une ou plusieurs
+couches cachees reinjectees), Jordan (la sortie reinjectee, :SORTIE), ou les
+deux ; contexte amorti en option (AMORTISSEMENT), forcage par la cible a
+l'apprentissage en option (FORCAGE). Retropropagation sur un pas (pas de BPTT).
+Cf. doc/mlp-recurrents.md."))
 
-(defun rmlp-taille-memoire (recurrent-layer hidden)
-  "Taille de la memoire d'un rmlp : la taille de la couche cachee
-RECURRENT-LAYER (un indice) de HIDDEN, ou la somme des tailles des couches
-d'une liste d'indices."
-  (if (listp recurrent-layer)
-      (reduce #'+ (mapcar (lambda (i) (nth i hidden)) recurrent-layer))
-      (nth recurrent-layer hidden)))
+(defun rmlp-taille-memoire (recurrent-layer hidden &optional (out 0))
+  "Taille du contexte d'un rmlp : la somme des tailles de ce que designe
+RECURRENT-LAYER (un indice de couche cachee de HIDDEN, :SORTIE pour les OUT
+sorties, ou une liste des deux)."
+  (reduce #'+ (mapcar (lambda (r) (if (eq r :sortie) out (nth r hidden)))
+                      (if (listp recurrent-layer) recurrent-layer (list recurrent-layer)))))
+
+(defun sortie-recurrente-p (mlp)
+  "Vrai si la sortie de MLP est reinjectee (Jordan)."
+  (let ((r (recurrent-layer mlp)))
+    (if (listp r) (member :sortie r) (eq r :sortie))))
+
+(defun tirage-normal ()
+  "Un tirage de N(0, 1) (Box-Muller)."
+  (* (sqrt (* -2 (log (- 1.0 (random 1.0))))) (cos (* 2 pi (random 1.0)))))
+
+(defun rmlp-nouveau-contexte (mlp caches sortie &optional cible)
+  "Le contexte du pas suivant de MLP : CACHES (les activations des couches
+cachees reinjectees, bout a bout) puis, si la sortie est reinjectee, SORTIE --
+ou CIBLE, si elle est donnee et FORCAGE vrai (bruitee de BRUIT-FORCAGE) --,
+amorti par AMORTISSEMENT. NIL si rien n'est reinjecte."
+  (let* ((jordan (when (sortie-recurrente-p mlp)
+                   (if (and cible (forcage mlp))
+                       (let ((b (bruit-forcage mlp)))
+                         (if (plusp b)
+                             (mapcar (lambda (g) (+ g (* b (tirage-normal)))) (coerce cible 'list))
+                             (coerce cible 'list)))
+                       sortie)))
+         (a (append caches jordan))
+         (mu (amortissement mlp))
+         (c (recurrent-layer-activation mlp)))
+    (cond ((null a) nil)
+          ((or (zerop mu) (/= (length c) (length a))) a)
+          (t (mapcar (lambda (ci ai) (+ (* mu ci) (* (- 1 mu) ai))) c a)))))
+
+(defmethod (setf input) :after (valeur (self rmlp))
+  "Une nouvelle entree commence un nouveau pas (cf. MEME-PAS)."
+  (declare (ignore valeur))
+  (setf (meme-pas self) nil))
 
 (defmacro make-rMLP (name in out recurrent-layer &rest hid) ;; h0 =0
   "Un rmlp NAME a IN entrees, OUT sorties et des couches cachees de tailles
 HID. RECURRENT-LAYER : l'indice de la couche cachee reinjectee (0 = la
-premiere), ou une liste d'indices, ecrite telle quelle ou citee :
-  (make-rMLP r 4 2 0 12)            ; une couche de 12, reinjectee
-  (make-rMLP r 4 2 (0 1) 12 12)     ; deux couches, toutes deux reinjectees"
+premiere ; Elman), :SORTIE (Jordan), ou une liste, ecrite telle quelle ou
+citee :
+  (make-rMLP r 4 2 0 12)            ; Elman : une couche de 12, reinjectee
+  (make-rMLP r 4 2 (0 1) 12 12)     ; deux couches, toutes deux reinjectees
+  (make-rMLP r 4 2 :sortie 12)      ; Jordan : la sortie reinjectee
+  (make-rMLP r 4 2 (0 :sortie) 12)  ; Elman + Jordan
+AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
   ;; see make-MLP: expands to CODE that builds the instance at load/run
   ;; time, rather than splicing a literal instance into the expansion.
   (let ((r (if (and (consp recurrent-layer) (not (eq (car recurrent-layer) 'quote)))
@@ -337,8 +409,8 @@ premiere), ou une liste d'indices, ecrite telle quelle ou citee :
                 :hidden-size ',hid
                 :out-size ,out
                 :recurrent-layer ,r
-                :recurrent-layer-activation (make-list (rmlp-taille-memoire ,r ',hid) :initial-element 0)
-                :net (apply #'init-mlp-net (append (list (+ ,in (rmlp-taille-memoire ,r ',hid)) ,out) ',hid))
+                :recurrent-layer-activation (make-list (rmlp-taille-memoire ,r ',hid ,out) :initial-element 0)
+                :net (apply #'init-mlp-net (append (list (+ ,in (rmlp-taille-memoire ,r ',hid ,out)) ,out) ',hid))
                 :creation-date (get-universal-time))))
       (cond ((not (boundp name))
              `(defvar ,name ,(construire)))
@@ -354,11 +426,12 @@ premiere), ou une liste d'indices, ecrite telle quelle ou citee :
   "Vrai si l'activation de la couche cachee COUCHE de MLP est reinjectee
 (RECURRENT-LAYER entier ou liste)."
   (let ((r (recurrent-layer mlp)))
-    (if (listp r) (member couche r) (= couche r))))
+    (if (listp r) (member couche r) (eql couche r))))
 
 (defmethod learn ((mlp rmlp))
-  (let ((goal (goal mlp))
-	(input (append (input mlp) (recurrent-layer-activation mlp)))
+  (let* ((goal (goal mlp))
+	(contexte (recurrent-layer-activation mlp))
+	(input (append (input mlp) contexte))
 	(net (noise mlp (* (learn-fact mlp) (net-temp mlp))))
 	(learn (learn-fact mlp))
 	(radius (radius mlp))
@@ -374,6 +447,7 @@ premiere), ou une liste d'indices, ecrite telle quelle ou citee :
 	(hidden-sums (list))   ; sommes ponderees, pour la derivee exacte
 	output-sums
 	(e 10000))
+    (declare (ignorable contexte))
     (check-shape mlp :input (input mlp) :goal goal)
     (dotimes (down (- (length net) 1))  ;; 1- activation = top->down
       (let ((s (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))))
@@ -381,14 +455,19 @@ premiere), ou une liste d'indices, ecrite telle quelle ou citee :
 	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell))
       (when (couche-recurrente-p mlp down)
 	(push (car hidden-answer-cell) memoire)))
-    (when memoire
-      (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
     (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
 	  output-answer-cell (funcall out-func output-sums :slope slope :thresh thresh)
 	  out-signal-error (transfer-signal-error out-func output-answer-cell
 						  (substract-2-vectors goal output-answer-cell)
 						  :sommes output-sums :thresh thresh :slope slope))
     (setf (output mlp) output-answer-cell)
+    ;; le contexte du pas suivant (couches cachees, puis sortie ou cible) ; celui
+    ;; de ce pas est garde pour un RUN-MLP sur le meme pas
+    (let ((nouveau (rmlp-nouveau-contexte mlp (apply #'append (reverse memoire)) output-answer-cell goal)))
+      (when nouveau
+        (setf (contexte-utilise mlp) contexte
+              (recurrent-layer-activation mlp) nouveau
+              (meme-pas mlp) t)))
     (dotimes (up (length hidden-answer-cell))  ;; 2- signal error = bottom->up
       (if (zerop up)
 	  (push (transfer-signal-error hidden-func (car hidden-answer-cell)
@@ -433,17 +512,22 @@ NET (herite sans methode propre)."
                                   for j from 0
                                   collect (list (list layer j) (list (1+ layer) i) w)))))
 
-(defmethod run-mlp ((mlp rmlp) &key in)  ;in pour method rmlp...
-    (let ((hidden-answer-cell (list))
-	  (memoire '())
-	  (net (noise mlp (net-temp mlp))))
+(defmethod run-mlp ((mlp rmlp) &key in)
+  "Un pas de MLP sur IN (defaut (input mlp)), suivi de son contexte : rend la
+sortie, et avance la memoire. Juste apres LEARN, sans nouvelle entree
+(MEME-PAS), recalcule le pas de LEARN avec son contexte -- avec les poids
+corriges -- sans avancer la memoire une seconde fois. IN est l'entree seule,
+IN-SIZE valeurs, le contexte lui est toujours ajoute (avant dec. 2026, IN
+remplacait entree et contexte)."
+    (let* ((hidden-answer-cell (list))
+	   (memoire '())
+	   (rejouer (and (meme-pas mlp) (null in)))
+	   (contexte (if rejouer (contexte-utilise mlp) (recurrent-layer-activation mlp)))
+	   (net (noise mlp (net-temp mlp))))
      (check-shape mlp :input (or in (input mlp)))
      (dotimes (w (1- (length net)))
        (if (zerop w)
-         (push (funcall (hidden-fun mlp) (matrix-vector (car net)
-							 (if in in
-							     (append (input mlp)
-								     (recurrent-layer-activation mlp))))
+         (push (funcall (hidden-fun mlp) (matrix-vector (car net) (append (or in (input mlp)) contexte))
                         :slope (slope mlp))
 	       hidden-answer-cell)
          (push (funcall (hidden-fun mlp) (matrix-vector (nth w net)
@@ -452,14 +536,18 @@ NET (herite sans methode propre)."
 		      hidden-answer-cell))
        (when (couche-recurrente-p mlp w)
 	 (push (car hidden-answer-cell) memoire)))
-     (when memoire
-       (setf (recurrent-layer-activation mlp) (apply #'append (reverse memoire))))
      (setf (output mlp)
 	   (funcall (out-fun mlp)
 		    (matrix-vector (car (last net)) (car hidden-answer-cell))
 		    :slope (slope mlp)
 		    :temp (temp mlp)
-		    :thresh 0)))
+		    :thresh 0))
+     (if rejouer
+         (setf (meme-pas mlp) nil)
+         (let ((nouveau (rmlp-nouveau-contexte mlp (apply #'append (reverse memoire)) (output mlp))))
+           (when nouveau
+             (setf (contexte-utilise mlp) contexte
+                   (recurrent-layer-activation mlp) nouveau)))))
     (values (output mlp)))
 
 (defmethod activation ((ann rmlp) &key (neuron nil))
@@ -468,10 +556,15 @@ NET (herite sans methode propre)."
 
 (defmethod clear ((self rmlp) )
    (setf (previous self) (net self)
-         (net self) (apply #'init-mlp-net (append (list (+ (in-size self) (nth (recurrent-layer self)
-									       (hidden-size self)))
+         (net self) (apply #'init-mlp-net (append (list (+ (in-size self)
+                                                           (rmlp-taille-memoire (recurrent-layer self) (hidden-size self)
+                                                                                (out-size self)))
 							(out-size self))
                                               (hidden-size self)))
+         (recurrent-layer-activation self) (make-list (rmlp-taille-memoire (recurrent-layer self) (hidden-size self)
+                                                                           (out-size self))
+                                                      :initial-element 0)
+         (meme-pas self) nil
          (epoch self) 0
          (last-stop self) '(0 nil)
          (current-error self) 1000

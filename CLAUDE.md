@@ -184,6 +184,19 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   `recurrent-layer` may also be a list of hidden-layer indices: their activations are concatenated as the memory
   (`couche-recurrente-p`, `rmlp-taille-memoire`); `make-rMLP` accepts an index or a list, e.g.
   `(make-rMLP r 4 2 (0 1) 12 12)`.
+  Since Dec. 12, 2026 (doc/mlp-recurrents.md): `recurrent-layer` may be or contain `:sortie` — Jordan (output fed
+  back) or Elman + Jordan, e.g. `(make-rMLP r 4 2 (0 :sortie) 12)`; context = designated hidden layers in layer
+  order, then the output (`rmlp-taille-memoire` takes the out size, `sortie-recurrente-p`, `rmlp-nouveau-contexte`).
+  Slots `amortissement` (mu: c <- mu c + (1 - mu) a, default 0 = plain copy), `forcage` (teacher forcing: in `learn`
+  the output part of the context gets `goal`) and `bruit-forcage` (Gaussian noise on it, `tirage-normal`). `learn`
+  sets `meme-pas` and keeps `contexte-utilise`: a `run-mlp` right after `learn`, with no new `(setf input)` (an
+  `:after` method clears the flag), recomputes that step with the same context instead of advancing the memory a
+  second time. `run-mlp :in x` now appends the context to x (x used to replace input and context, silently
+  ignoring the context weights). Default Elman checked bit for bit against the previous code; `clear` now sizes the
+  context with `rmlp-taille-memoire` (it failed on a list). `save` on an mlp now writes the instance's class and
+  skips slots without an initarg (`slot-avec-initarg-p`): a saved `rmlp` used to reload as `mlp` and fail on its
+  initargs. Measured memory tasks (Elman remembers inputs, Jordan outputs; forced Jordan replays a cycle):
+  `examples/rmlp-elman-jordan.lisp`, table in doc/rmlp-elman-vs-jordan.md and doc/mlp-recurrents.md section 4.
 - `transformer` (`src/transformer.lisp`, subclass of `ANN`) — a small decoder (Vaswani et al. 2017): causal
   multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding added to
   the input, one or more layers; `net` in lists of lists, built by `make-transformer`, trained by `backpropagate`/
@@ -689,7 +702,8 @@ worth knowing if you touch this:
 
 `examples/` holds small, runnable demo scripts (load them after `(asdf:load-system :neuromuse)`):
 `mlp-test.lisp` / `mlp-test2.lisp` (MLP backpropagation, e.g. learning XOR), `rmlp-test.lisp` (recurrent
-MLP), `4accel2mlp.lisp` / `AirLedZep.lisp` / `test-eurecom1804.lisp` (feeding real sensor/audio-derived
+MLP), `rmlp-elman-jordan.lisp` (Elman / Jordan / both on a delayed copy and a cycle replay, the table of
+doc/rmlp-elman-vs-jordan.md), `4accel2mlp.lisp` / `AirLedZep.lisp` / `test-eurecom1804.lisp` (feeding real sensor/audio-derived
 data into an MLP), and `testing.lisp` (bare UDP send/receive smoke test).
 Data paths are relative to the neuromuse directory: in SLIME, `,cd` there first. These assume the `:neuromuse`
 package is current (`(in-package :neuromuse)`) since they reference unqualified symbols like `make-mlp`.

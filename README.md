@@ -57,7 +57,7 @@ Since Sept. 27, the 'we' above is Fred - the author - with the help of claude.ia
 Because it's the second mother language of the author, learned at Ircam underground when the last was on the roof, but not only. In Lisp, code and data share the same structure: a function call such as `(+ 1 2)` is simply a list, which a program (a list) can build, inspect or rewrite before evaluating it. This property, called homoiconicity, comes from Church's [Lambda Calculus](https://plato.stanford.edu/entries/lambda-calculus/) and [McCarthy's Lisp](https://www-formal.stanford.edu/jmc/recursive.html). It makes it natural to treat activation functions, learning rules, and even the shape of a network as objects one can compose and reshape while the system is learning. We hope to develop this property further, which allows code to observe and generate itself. Incidentally, this also makes the code its own documentation.
 
 - **Is `rmlp` Elman or Jordan?**   
-Elman. Its recurrent feedback comes from a hidden layer's activation, not the output layer's. See [doc/rmlp-elman-vs-jordan.md](doc/rmlp-elman-vs-jordan.md) for a structural and behavioral test. This question because the loops levels could be confusing while digging ;)
+Elman by default: its recurrent feedback comes from a hidden layer's activation. Since December 2026 it can also feed back the output (Jordan), or both. See [doc/rmlp-elman-vs-jordan.md](doc/rmlp-elman-vs-jordan.md) for structural and behavioral tests of each, and [doc/mlp-recurrents.md](doc/mlp-recurrents.md) (in French) for the settings. This question because the loops levels could be confusing while digging ;)
 
 
 ## Quick Start
@@ -164,7 +164,7 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 **Supervised and recurrent networks**
 - **Perceptron** — Single-layer classifier (the 1999 program), with two learning rules: Rosenblatt's (default) or the margin perceptron of Calcraft et al. (`:regle :calcraft`), far more robust to noisy inputs ([doc](doc/perceptron.md), in French)
 - **MLP** — Multi-layer perceptron with backpropagation; classic supervised learning ([examples](doc/MLP-exemples.md))
-- **RMLP** — Recurrent MLP, Elman-style: a hidden layer's activation is fed back as input at the next step; one or several hidden layers can be reinjected ([Elman, not Jordan](doc/rmlp-elman-vs-jordan.md))
+- **RMLP** — Recurrent MLP: hidden layers fed back as input at the next step (Elman, the default; [test](doc/rmlp-elman-vs-jordan.md)), the output (Jordan), or both, with optional context decay and teacher forcing ([doc](doc/mlp-recurrents.md), in French)
 - **Transformer** — A small decoder: causal multi-head self-attention, pre-layer normalization, residual connections, sinusoidal positional encoding; trained by backpropagation in plain lists, sized for short sequences and live use
 
 **Self-organizing maps**

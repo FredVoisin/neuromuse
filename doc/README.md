@@ -23,8 +23,8 @@ those of the git history: *online since* is the first commit of the document, *l
 |---|---|---|---|---|
 | [perceptron.md](perceptron.md) | *Le perceptron* : the 1999 single-layer network, Rosenblatt's rule and the margin rule of Calcraft et al. (`:regle :calcraft`), with noise-robustness measures | FR | 2026-12-04 | 2026-12-04 |
 | [MLP-exemples.md](MLP-exemples.md) | Training multi-layer perceptrons | EN | 2026-09-27 | 2026-10-01 |
-| [rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) | Why `rmlp` is an Elman network, not a Jordan one: a structural and behavioral test | EN | 2026-07-20 | 2026-10-01 |
-| [mlp-recurrents.md](mlp-recurrents.md) | *Les réseaux de neuromuse et les MLP récurrents* : the up-to-date inventory of every network class, how the Elman `rmlp` works step by step, and the design chosen for adding Jordan networks (variants of `rmlp`, not a single MLP class) | FR | 2026-12-12 | 2026-12-12 |
+| [rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) | Elman, Jordan or both in `rmlp`: how to tell them apart, and what each remembers (delayed copy, cycle replay) | EN | 2026-07-20 | 2026-12-12 |
+| [mlp-recurrents.md](mlp-recurrents.md) | *Les réseaux de neuromuse et les MLP récurrents* : the up-to-date inventory of every network class, how the Elman `rmlp` works step by step, and its Jordan and Elman + Jordan variants (context decay, teacher forcing), and why they are variants of `rmlp` rather than a single MLP class | FR | 2026-12-12 | 2026-12-12 |
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |
 | [som-distances.md](som-distances.md) | SOM distances, neighbourhood and grid topologies: the October 2026 changes | FR | 2026-10-05 | 2026-10-20 |
 | [auto-assoc-exemples.md](auto-assoc-exemples.md) | Auto-associative memory, and its use on stage in 2001 (*L'Écarlate*) | EN | 2026-10-01 | 2026-10-01 |

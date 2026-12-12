@@ -30,8 +30,11 @@ and [SOM-exemples.md](SOM-exemples.md) for the `xor` and `my-som` networks used 
 `save` has a method per class with its own idea of what "the state that matters" is — it does **not**
 blindly dump every slot for every class:
 
-- **`mlp`/`rmlp`** — every slot, via `structure-slot-names` (SBCL's MOP), so the file created is
-  essentially a `(make-instance 'mlp ...)` form with every current value spelled out, net included.
+- **`mlp`/`rmlp`** — every slot that has an initarg, via `structure-slot-names` (SBCL's MOP), so the
+  file created is essentially a `(make-instance 'mlp ...)` (or `'rmlp`) form with every current value
+  spelled out, net included. Until Dec. 2026 the form always said `'mlp`, so a saved `rmlp` failed to
+  reload (`mlp` rejects `rmlp`'s initargs); it now writes the instance's class and skips working-state
+  slots without an initarg (`rmlp`'s `meme-pas`, `contexte-utilise`).
 - **`som`** — not every slot: `(net som)` is a list of `neuron` instances and `(neighbourhood som)` is
   a function, neither reads back with `~S`. Instead, `save` writes a single
   `(let ((it (make-instance 'som :size ... :input ...))) ...)` form that re-triggers `init` (so the

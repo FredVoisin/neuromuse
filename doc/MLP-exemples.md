@@ -229,26 +229,31 @@ All training/testing code above applies unchanged. Swap in accelerometer data, r
 
 ## 3. Recurrent MLP (rMLP)
 
-Recurrent networks have feedback connections, letting them process temporal sequences.
-
-**Elman architecture (feedback from hidden layer):**
+Recurrent networks have feedback connections, letting them process temporal sequences. `make-rmlp`
+takes, after the input and output sizes, what is fed back, then the hidden layer sizes:
 
 ```lisp
-(make-rmlp rnet 2 1 4)  ;; Similar signature to make-mlp
+(make-rmlp rnet 2 2 0 4)           ;; Elman: hidden layer 0 (size 4) fed back
+(make-rmlp jnet 2 2 :sortie 4)     ;; Jordan: the output fed back
+(make-rmlp ejnet 2 2 (0 :sortie) 4) ;; both
 ```
 
-Train on a sequence:
+Train on a sequence (a list of frames, here 2 values each), predicting the next frame:
 
 ```lisp
 (let ((net rnet))
   (setf (learn-fact net) 0.3)
-  (loop for t from 0 to (length sequence)
-        do (setf (input net) (nth t sequence)
-                 (goal net) (nth (+ t 1) sequence))  ;; Predict next step
-            (learn net)))
+  (loop for (x next) on sequence while next
+        do (setf (input net) x
+                 (goal net) next)   ;; predict the next step
+           (learn net)))
 ```
 
-The recurrent connections let the network "remember" recent inputs when predicting the next one. See [doc/rmlp-elman-vs-jordan.md](../doc/rmlp-elman-vs-jordan.md) for details.
+The context is carried from one step to the next, so the frames must come in order, and the context
+should be reset to zeros between two sequences. The recurrent connections let the network "remember"
+recent inputs (Elman) or what it predicted (Jordan). See [mlp-recurrents.md](mlp-recurrents.md) (in
+French) for the variants, context decay and teacher forcing, and
+[rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) for the memory tests.
 
 ---
 

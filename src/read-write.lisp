@@ -19,6 +19,14 @@
   (error "structure-slot-names is not defined for this lisp dialect,
  some features won't work (as save...)"))
 
+(defun slot-avec-initarg-p (classe-et-slot)
+  "Vrai si le slot (CLASSE SLOT) a un initarg, donc peut etre relu par MAKE-INSTANCE."
+  #+sbcl (destructuring-bind (classe slot) classe-et-slot
+           (let ((d (find slot (sb-mop:class-slots (find-class classe))
+                          :key #'sb-mop:slot-definition-name)))
+             (and d (sb-mop:slot-definition-initargs d))))
+  #-sbcl (declare (ignore classe-et-slot)) #-sbcl t)
+
 (defgeneric save (self &optional path)
   (:documentation "Save neural net <self> to <path>."))
 
@@ -67,15 +75,19 @@ une representation illisible (#<STANDARD-GENERIC-FUNCTION ...>), que LOAD ne
 sait pas relire -- bug trouve en testant le round-trip SAVE/LOAD d'un mlp
 construit avec ses reglages par defaut (doc/formats.md). Un slot liste ou
 symbole (dont NAME : meme bug, un symbole non quote se relit comme une
-reference de variable, pas comme un litteral) s'ecrit quote."
+reference de variable, pas comme un litteral) s'ecrit quote.
+Ecrit la classe de SELF (un rmlp se relisait comme un mlp, qui refusait ses
+initargs : aucun rmlp sauve ne se rechargeait, jusqu'en dec. 2026), et saute
+les slots sans initarg (etat de travail, p. ex. MEME-PAS du rmlp)."
   (when (not path) (setf path (format nil "~S.lisp" (name self))))
-  (let ((slots (structure-slot-names (type-of self))))
+  (let ((slots (remove-if-not #'slot-avec-initarg-p (structure-slot-names (type-of self))
+                              :key (lambda (s) (list (type-of self) s)))))
     (with-open-file (stream path
 			    :direction :output
 			    :if-exists :supersede
 			    :if-does-not-exist :create)
       (format stream "(in-package :neuromuse)")
-      (format stream "~&(make-instance 'mlp")
+      (format stream "~&(make-instance '~S" (type-of self))
       (loop for s in slots
 	 do
 	   (let ((slot-value (funcall s self)))
