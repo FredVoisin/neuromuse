@@ -36,7 +36,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 | [dynamique-information.md](dynamique-information.md) | *Dynamique de l'information* : surprise, uncertainty and predictive information of a sequence or of a playing network, after Abdallah & Plumbley (2009) | FR | 2026-12-04 | 2026-12-04 |
 | [formats.md](formats.md) | Saving, tracing and visualizing a network (files, Graphviz) | EN | 2026-10-11 | 2026-10-11 |
 | [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
-| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: i case of, freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
+| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: in case of need, freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
 
 ## Notes
 
