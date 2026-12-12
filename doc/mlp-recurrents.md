@@ -160,6 +160,43 @@ mêmes bits : vérifié sur un `rmlp` à deux couches cachées réinjectées, 20
 et sorties identiques avant et après le changement. Les `rmlp` sauvegardés, `make-rMLP` et le nom `rmlp` restent
 valables.
 
+### Le forçage, en clair
+
+« Forcé » veut dire que, pendant l'apprentissage, le contexte d'un réseau de Jordan reçoit **la bonne réponse (la
+cible) au lieu de sa propre sortie** : c'est le *teacher forcing* de Williams et Zipser (1989).
+
+Sans forçage, le contexte reçoit à chaque pas ce que le réseau vient de produire, juste ou faux :
+
+```
+contexte(t+1) = sortie(t)
+```
+
+Au début de l'apprentissage, ses sorties sont encore fausses : il apprend à partir d'un contexte erroné, et chaque
+erreur se propage au pas suivant.
+
+Avec forçage, `(setf (forcage r) t)`, `learn` met dans le contexte ce que le réseau aurait dû dire :
+
+```
+contexte(t+1) = goal(t)
+```
+
+Le réseau apprend alors une correspondance propre : « si l'état précédent était A, la suite est B ». C'est comme un
+professeur qui, à chaque note, rejoue la bonne avant de demander la suivante, au lieu de laisser l'élève continuer sur
+sa fausse note.
+
+**Au jeu, le forçage disparaît.** `run-mlp` met toujours la sortie du réseau dans le contexte ; de toute façon, il
+n'y a plus de cible. Le réseau enchaîne sur ce qu'il produit lui-même. C'est ce que montre le cycle de la section 4 :
+appris avec forçage, le réseau rejoue ensuite seul 0 1 2 0 1 2…, sans aucune aide.
+
+**La limite.** À l'apprentissage, le réseau n'a vu que des contextes parfaits ; au jeu, ses petites erreurs entrent
+dans son contexte, et il peut dériver, puisqu'il n'a jamais appris à s'en remettre. `bruit-forcage` sert à cela : un
+peu de bruit gaussien ajouté à la cible forcée l'habitue à des contextes imparfaits, p. ex.
+`(setf (bruit-forcage r) .05)`.
+
+**Pourquoi pas pour Elman.** Le forçage ne porte que sur la part « sortie » du contexte : une couche cachée n'a pas de
+cible, on ne peut pas lui dire ce qu'elle aurait dû être. Dans un `rmlp` Elman + Jordan forcé, la part cachée du
+contexte reste l'activation calculée, la part sortie reçoit la cible.
+
 ### Ce qui est vérifié (`tests/neuromuse.lisp`)
 
 - Les tailles : contexte de 2 pour un Jordan à 2 sorties, de 4 + 2 pour Elman + Jordan, première matrice de 3 + 2

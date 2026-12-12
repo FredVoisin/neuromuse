@@ -52,6 +52,17 @@ or flipped) and the network tends to settle back onto the closest trained patter
 
 ## 4. A worked example: choreographic pattern analysis, *L'Écarlate* (2001)
 
+![LabanOnLisp input window: body parts (gaze, thumb, head, legs, arm, pelvis) against Laban dimensions (support, level, direction, rotation, distance, flexion, curve, contact, address, point)](../img/lol-saisies.png)
+
+*A [LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp) input window ("B-5"): body parts, one per
+row, against the Laban notation dimensions, one per column.*
+
+![A moment of dance as cells, grey levels for values: the original moment (top) and the network's version of it (bottom, "ec-test", deviations in blue)](../img/LOL-neurones_1.png)
+
+*One moment of dance seen as cells: the original moment (top, "original : Moment 1") and the same moment
+through the network (bottom, "ec-test : Moment 1"). In blue, the deviations (*écarts*): the cells where
+the network's version departs from the original.*
+
 `auto-assoc` isn't a new addition — it's a port of code first used live, on stage, in 2001. This is
 worth knowing before using it: it's not a toy architecture here, it has a working history.
 
