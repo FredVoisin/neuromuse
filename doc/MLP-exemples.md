@@ -262,7 +262,10 @@ French) for the variants, context decay and teacher forcing, and
 ## 4. A worked example: the slow form of *L'Écarlate* (2001)
 
 *L'Écarlate*, by Kasper T. Toeplitz and Myriam Gourfink, premiered on 7 June 2001 at Ircam (Agora
-festival). Two networks of the 2001 version of neuromuse played in it, on a PowerBook G3 under MCL: the
+festival). Two networks of the 2001 version of neuromuse played in it, on Fred Voisin's own PowerBook G3
+under MCL, from which he played on stage with the recurrent MLP, while Laurence Marthouret notated the
+dance live on the interface of [LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp) (LOL), on
+another computer: the
 auto-associative memory `ecarl180`, which measured how far each moment of dance stood from learned
 situations (see [auto-assoc-exemples.md](auto-assoc-exemples.md#4-a-worked-example-choreographic-pattern-analysis-lécarlate-2001)),
 and a recurrent MLP, `sin1C`, which drove the sound. The code of the concert is kept in

@@ -67,10 +67,12 @@ the network's version departs from the original.*
 worth knowing before using it: it's not a toy architecture here, it has a working history.
 
 *L'Écarlate*, a piece by Kasper T. Toeplitz and Myriam Gourfink, premiered 7 June 2001 at Ircam (Agora
-festival). The dancer's movement was analyzed in real time by a separate computer running
-[LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp) — Fred's own implementation of Laban movement
-notation — and streamed over MIDI to the neuromuse machine: angle, speed, duration, amplitude, *écart*
-(deviation), *support*, one dimension per MIDI controller on a dedicated channel.
+festival). The dancer's movement was notated live by Laurence Marthouret on the interface of
+[LabanOnLisp](https://github.com/FredVoisin/LabanOnLisp) (LOL) — Fred's own implementation of Laban
+movement notation —, on a separate computer, and streamed over MIDI to the neuromuse machine, Fred's
+own PowerBook G3, from which he played on stage with the recurrent MLP (see
+[MLP-exemples.md](MLP-exemples.md), section 4): angle, speed, duration, amplitude, *écart* (deviation),
+*support*, one dimension per MIDI controller on a dedicated channel.
 
 Each "moment" of dance was assembled into a 180-element vector (10 time-slices × 18 dimensions — hence
 the network's name, `ecarl180`, a 180-cell `auto-assoc`) and run through it:

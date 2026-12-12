@@ -15,9 +15,12 @@ Cette version de neuromuse est celle qui a été utilisée pour
 7 juin 2001 à l'Ircam (Espace de projection, Paris), dans le cadre du
 festival Agora.
 
-Rôle de neuromuse dans l'œuvre : deux réseaux de neurones, sur un
-PowerBook G3, reliés en MIDI (MidiShare) à l'ordinateur d'analyse de la
-danse et aux synthétiseurs.
+Rôle de neuromuse dans l'œuvre : deux réseaux de neurones, sur le
+PowerBook G3 de Fred Voisin, qui jouait sur scène avec le MLP récurrent
+pendant que Laurence Marthouret notait la danse en direct sur
+l'interface de LabanOnLisp (LOL), sur un autre ordinateur. Les deux
+machines étaient reliées en MIDI (MidiShare), et le PowerBook aux
+synthétiseurs.
 
 - **`ecarl180`, une mémoire auto-associative de 180 cellules**, écoutait
   la danse. LabanOnLisp envoyait, pour chaque moment de danse, les
@@ -53,7 +56,7 @@ https://ressources.ircam.fr/fr/media/x218df0_lecarlate-myriam-gourfink-kasper-t-
 ## Environnement d'origine
 
 - Macintosh Common Lisp, Mac OS 9
-- PowerBook G3 « Pismo » (PowerPC)
+- PowerBook G3 « Pismo » (PowerPC) de Fred Voisin
 - Communication en temps réel via MIDI (MidiShare) avec la scène et avec
   l'ordinateur dédié à l'analyse de la danse, qui faisait tourner Laban
   on Lisp : https://github.com/FredVoisin/LabanOnLisp
