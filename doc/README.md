@@ -1,9 +1,8 @@
 # neuromuse documentation
 
-**Frédéric Voisin** · [ORCID 0000-0002-7879-5304](https://orcid.org/0000-0002-7879-5304)
+**Frédéric Voisin** · [![ORCID](https://img.shields.io/badge/ORCID-0000--0002--7879--5304-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0000-0002-7879-5304)
 
-A guide to the documents in this folder: what each one covers, its language, and when it was put online. Dates are
-those of the git history: *online since* is the first commit of the document, *last update* its latest change.
+Dates are those of the git history: *online since* is the first commit of the document, *last update* its latest change.
 
 ## Start here
 
@@ -37,7 +36,7 @@ those of the git history: *online since* is the first commit of the document, *l
 | [dynamique-information.md](dynamique-information.md) | *Dynamique de l'information* : surprise, uncertainty and predictive information of a sequence or of a playing network, after Abdallah & Plumbley (2009) | FR | 2026-12-04 | 2026-12-04 |
 | [formats.md](formats.md) | Saving, tracing and visualizing a network (files, Graphviz) | EN | 2026-10-11 | 2026-10-11 |
 | [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
-| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
+| [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: i case of, freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
 
 ## Notes
 
