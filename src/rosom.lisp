@@ -184,12 +184,17 @@ cellule tiree au hasard parmi toutes. Rend (values k reponse)."
 
 (defmethod find-winner ((self rosom) &key equality inf)
   "(k reponse) : la cellule que LEARN choisirait maintenant (ROSOM-GAGNANT), sans
-rien apprendre ni avancer le contexte. Apres un LEARN, le contexte a avance :
-le gagnant de ce pas est alors dans (WINNER SELF), pas dans FIND-WINNER.
-EQUALITY et INF, gardes pour la signature de SOM, sont ignores."
+rien apprendre ni avancer le contexte ; k est aussi range dans (WINNER SELF),
+comme le fait LEARN : lire WINNER plutot que rappeler FIND-WINNER, qui refait
+toutes les distances (et retire le bruit de TEMP-SOM / TEMP-ROSOM). Apres un
+LEARN, le contexte a avance : le gagnant de ce pas est dans (WINNER SELF), et
+FIND-WINNER repondrait pour le pas suivant. EQUALITY et INF, gardes pour la
+signature de SOM, sont ignores."
   (declare (ignore equality inf))
   (check-shape self :input (input self))
-  (multiple-value-list (rosom-gagnant self)))
+  (let ((gagnant (multiple-value-list (rosom-gagnant self))))
+    (setf (winner self) (first gagnant))
+    gagnant))
 
 ; (find-winner titi)
 
