@@ -436,9 +436,10 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `logistic`, `sigmoide`, `linear`, `relu` (Dec. 2026, with its derivative in `transfer-signal-error`; also the
   neocognitron's phi), `softplus` (Dec. 12, 2026: log(1 + exp(slope x - thresh)), the smooth relu, same arguments;
   `softplus-stable`; derivative slope sigma(slope s - thresh) from the sums), `boltzmann` (all take `:thresh :temp
-  :learn :slope`). Beware: an mlp has ONE `slope` slot for its hidden layers and its output, and it divides in
-  `logistic` but multiplies in `relu`/`softplus`/`linear`: with relu hidden layers and a logistic output, the two
-  cancel exactly for one hidden layer. `random-listarray` (uniform
+  :learn :slope`). The slope divides in `logistic` but multiplies in `relu`/`softplus`/`linear`; an mlp/rmlp has
+  `slope` (hidden layers) and, since Dec. 12, 2026, `out-slope` (output; nil = `slope`, bit for bit as before,
+  `pente-sortie`), used by `learn` and `run-mlp`. With a single slope, relu hidden layers and a logistic output, the
+  two effects cancelled exactly for one hidden layer. `random-listarray` (uniform
   ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
   Dec. 2026, numerical robustness: everything computes in single precision (`(float x)`, literals, `(random 1.0)`),
   where SBCL signals FLOATING-POINT-OVERFLOW once `exp` exceeds 88.7; `logistic`, `sigmoide` and `boltzmann-distr` go

@@ -41,7 +41,18 @@
 	  :initarg :slope
 	  :reader slope
 	  :accessor slope
-	  :type float)
+	  :type float
+	  :documentation "Pente des couches cachees (HIDDEN-FUN), et de la sortie si OUT-SLOPE est NIL.
+Elle divise dans LOGISTIC (sigma((x - thresh)/slope)) mais multiplie dans RELU,
+SOFTPLUS et LINEAR.")
+   (out-slope :initform nil
+	  :initarg :out-slope
+	  :accessor out-slope
+	  :documentation "Pente de la sortie (OUT-FUN) ; NIL : celle des couches cachees, SLOPE,
+comme avant dec. 2026. A donner des que l'on regle SLOPE (main, OSC, GP) sur un
+reseau dont les couches cachees et la sortie n'ont pas la meme fonction : avec
+des couches cachees RELU et une sortie LOGISTIC, une seule pente multiplie les
+unes et divise l'autre (leurs effets s'annulent pour une couche cachee).")
    (hidden-fun :initform #'logistic
 	  :initarg :hidden-fun
 	  :reader hidden-fun
@@ -92,6 +103,10 @@
 	(dotimes (j (length (car h)))
 	  (setf (nth j (nth i h)) (- (random 1.0) .5)))))
     (values hidden)))
+
+(defun pente-sortie (mlp)
+  "La pente de la sortie de MLP : OUT-SLOPE, ou SLOPE si elle est NIL."
+  (or (out-slope mlp) (slope mlp)))
 
 (defmacro make-MLP (name in out &rest hid)
   ;; expands to CODE that builds the instance at load/run time (not a
@@ -209,13 +224,13 @@ l'appelant)."
 	(push s hidden-sums)
 	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell)))
     (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
-	  output-answer-cell (funcall out-func output-sums :slope slope :thresh thresh)
+	  output-answer-cell (funcall out-func output-sums :slope (pente-sortie mlp) :thresh thresh)
 	  ;; signal d'erreur de sortie, selon OUT-FUN (TRANSFER-SIGNAL-ERROR,
 	  ;; maths.lisp) -- OUTPUT-SIGNAL-ERROR (plus bas, inchangee) supposait
 	  ;; toujours une derivee logistique, quel que soit OUT-FUN
 	  out-signal-error (transfer-signal-error out-func output-answer-cell
 						  (substract-2-vectors goal output-answer-cell)
-						  :sommes output-sums :thresh thresh :slope slope))
+						  :sommes output-sums :thresh thresh :slope (pente-sortie mlp)))
     (setf (output mlp) output-answer-cell)
     (dotimes (up (length hidden-answer-cell))  ;; 2- signal error = bottom->up
       (if (zerop up)
@@ -263,7 +278,7 @@ l'appelant)."
      (setf (output mlp)
 	   (funcall (out-fun mlp)
 		    (matrix-vector (car (last net)) (car hidden-answer-cell))
-		    :slope (slope mlp)
+		    :slope (pente-sortie mlp)
 		    :temp (temp mlp)
 		    :thresh 0))
      (values (output mlp))))
@@ -456,10 +471,10 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
       (when (couche-recurrente-p mlp down)
 	(push (car hidden-answer-cell) memoire)))
     (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
-	  output-answer-cell (funcall out-func output-sums :slope slope :thresh thresh)
+	  output-answer-cell (funcall out-func output-sums :slope (pente-sortie mlp) :thresh thresh)
 	  out-signal-error (transfer-signal-error out-func output-answer-cell
 						  (substract-2-vectors goal output-answer-cell)
-						  :sommes output-sums :thresh thresh :slope slope))
+						  :sommes output-sums :thresh thresh :slope (pente-sortie mlp)))
     (setf (output mlp) output-answer-cell)
     ;; le contexte du pas suivant (couches cachees, puis sortie ou cible) ; celui
     ;; de ce pas est garde pour un RUN-MLP sur le meme pas
@@ -539,7 +554,7 @@ remplacait entree et contexte)."
      (setf (output mlp)
 	   (funcall (out-fun mlp)
 		    (matrix-vector (car (last net)) (car hidden-answer-cell))
-		    :slope (slope mlp)
+		    :slope (pente-sortie mlp)
 		    :temp (temp mlp)
 		    :thresh 0))
      (if rejouer

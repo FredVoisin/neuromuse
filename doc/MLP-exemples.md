@@ -55,6 +55,16 @@ This creates a multi-layer perceptron with:
   during training) is the one that actually helps with that — see the box below.
 - **`verbose`**: Print progress during training.
 - **`threshold`**: Stop training when error drops below this.
+- **`hidden-fun`** / **`out-fun`** (transfer functions of the hidden layers / of the output, `#'logistic`
+  by default): `#'logistic`, `#'relu`, `#'softplus` (the smooth relu) or `#'linear`, set with `setf`,
+  e.g. `(setf (hidden-fun net) #'relu)`. `make-mlp` does not take them as arguments.
+- **`slope`** / **`out-slope`**: the slope of the hidden layers / of the output; `out-slope` is `nil` by
+  default, and the output then uses `slope`. The slope divides in `logistic` (σ((x − thresh)/slope): a
+  smaller slope is steeper) but multiplies in `relu`, `softplus` and `linear`. When the hidden layers and
+  the output use different functions, set `out-slope`: otherwise changing `slope` changes the output
+  the opposite way (with relu hidden layers and a logistic output, the two effects cancel for one hidden
+  layer). With the default initial weights (±0.5), a steeper `logistic` (slope 0.25) learns much faster
+  than slope 1.
 
 ### Train the Network
 

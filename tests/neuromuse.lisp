@@ -217,12 +217,12 @@
   ;; differentes (la 3e lisait la mauvaise couche avant dec. 2026) et des pentes
   ;; differentes de 1 (la derivee l'ignorait)
   (labels ((en-double (x) (if (listp x) (mapcar #'en-double x) (float x 1d0)))
-           (ecart (slope hid out tailles)
+           (ecart (slope hid out tailles &optional out-slope)
              (let* ((*random-state* (sb-ext:seed-random-state 1))
                     (m (make-instance 'mlp :in-size 3 :out-size 2 :hidden-size tailles
                                            :net (apply #'init-mlp-net 3 2 tailles)))
                     (x (list 0.3d0 -0.7d0 0.9d0)) (g (list 0.2d0 0.8d0)) (lf 1d-3) (pire 0d0) (gmax 0d0))
-               (setf (net m) (en-double (net m)) (slope m) slope (hidden-fun m) hid (out-fun m) out
+               (setf (net m) (en-double (net m)) (slope m) slope (out-slope m) out-slope (hidden-fun m) hid (out-fun m) out
                      (threshold m) 0 (learn-fact m) lf (input m) x (goal m) g)
                (flet ((e () (* 0.5 (loop for a in (run-mlp m :in x) for b in g sum (expt (- b a) 2)))))
                  (let ((w0 (copy-tree (net m))))
@@ -248,7 +248,18 @@
     (ok (< (ecart 2.5 #'logistic #'linear '(6)) 1e-6) "sortie lineaire, pente 2.5")
     (ok (< (ecart 0.5 #'relu #'linear '(6)) 1e-6) "couche cachee relu, pente 0.5")
     (ok (< (ecart 2.5 #'softplus #'logistic '(4 5 3)) 1e-6) "couches cachees softplus, pente 2.5")
-    (ok (< (ecart 0.5 #'softplus #'softplus '(6)) 1e-6) "sortie softplus, pente 0.5"))
+    (ok (< (ecart 0.5 #'softplus #'softplus '(6)) 1e-6) "sortie softplus, pente 0.5")
+    (ok (< (ecart 3.0 #'relu #'logistic '(4 5) 0.4) 1e-6) "pentes separees : cachees relu 3, sortie logistique 0.4")
+    (ok (< (ecart 0.25 #'logistic #'logistic '(5) 2.0) 1e-6) "pentes separees : cachees 0.25, sortie 2"))
+  ;; une seule pente : avec cachees relu et sortie logistique, elle s'annule (une couche cachee) ;
+  ;; avec OUT-SLOPE, la pente des cachees agit
+  (flet ((sortie (slope out-slope)
+           (let* ((*random-state* (sb-ext:seed-random-state 3))
+                  (m (make-instance 'mlp :in-size 2 :out-size 1 :hidden-size '(6) :net (init-mlp-net 2 1 6))))
+             (setf (hidden-fun m) #'relu (slope m) slope (out-slope m) out-slope)
+             (car (run-mlp m :in (list .4 -.3))))))
+    (is (sortie 4 nil) (sortie 1 nil) "une seule pente : relu x4 et sortie /4 s'annulent")
+    (ok (> (abs (- (sortie 4 1) (sortie 1 1))) 1e-3) "out-slope fixee : la pente des couches cachees agit"))
   (ok (and (< (abs (- (softplus 30.0) 30.0)) 1e-5) (< (softplus -30.0) 1e-12) (plusp (softplus -30.0))
            (< (abs (- (softplus 0.0) (log 2.0))) 1e-7) (< (abs (- (softplus 200.0) 200.0)) 1e-4)
            (< (abs (- (softplus 1.0 :slope 2 :thresh 1) (log (+ 1 (exp 1.0))))) 1e-6))
@@ -367,6 +378,7 @@
   ;; save d'un rmlp Elman + Jordan : relu comme rmlp, memes reglages, meme sortie
   (make-rmlp rmlp-save-test 3 2 (0 :sortie) 4)
   (setf (amortissement rmlp-save-test) .3 (forcage rmlp-save-test) t (bruit-forcage rmlp-save-test) .05
+        (out-slope rmlp-save-test) .5
         (input rmlp-save-test) (list .2 .4 .6))
   (run-mlp rmlp-save-test)
   (let ((chemin (format nil "/tmp/neuromuse-rmlp-save-~D.lisp" (random 1000000))))
@@ -375,9 +387,10 @@
       (delete-file chemin)
       (is (type-of relu) 'rmlp "save : relu comme rmlp")
       (is (list (recurrent-layer relu) (amortissement relu) (forcage relu) (bruit-forcage relu)
-                (recurrent-layer-activation relu) (net relu))
+                (recurrent-layer-activation relu) (net relu) (out-slope relu))
           (list (recurrent-layer rmlp-save-test) (amortissement rmlp-save-test) (forcage rmlp-save-test)
-                (bruit-forcage rmlp-save-test) (recurrent-layer-activation rmlp-save-test) (net rmlp-save-test))
+                (bruit-forcage rmlp-save-test) (recurrent-layer-activation rmlp-save-test) (net rmlp-save-test)
+                (out-slope rmlp-save-test))
           "save : memes reglages, meme contexte, memes poids" :test #'equal)
       (setf (input relu) (list .1 .1 .1) (input rmlp-save-test) (list .1 .1 .1))
       (is (run-mlp relu) (run-mlp rmlp-save-test) "save : meme pas suivant" :test #'equal))))
