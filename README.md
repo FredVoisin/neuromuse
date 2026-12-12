@@ -45,7 +45,7 @@ Traditional AI frameworks treat neural networks as black boxes to be optimized. 
 Yes. The list-based matrix code is ~40× faster than GPU-accelerated alternatives at neuromuse's actual network sizes. See the benchmark in [examples/benchmark-mgl-mat.lisp](examples/benchmark-mgl-mat.lisp). If it runs on any CPU with large models, the code can also by easily adapted for GPU (see below, Contributing).
 
 - **Can I use this for teaching AI?**  
-Yes, you can. Freely. Suggestions and contributions are welcome! Even if you don't trust your computer.
+Yes, you can. Freely. Suggestions and contributions are welcome! Even if you don't trust your computer (on what computer experiments can and cannot show, see Peitgen, Jürgens & Saupe, [*Chaos and Fractals*](https://doi.org/10.1007/b97624)).
 
 - **Is the documentation only in code comments?**  
 Historically, yes, and also by nature (see below: Why Lisp?). We're actively expanding it. Start with a 5-minute read of [PHILOSOPHY.md](doc/PHILOSOPHY.md) to understand the mindset, then dive into [EXAMPLES.md](doc/EXAMPLES.md).
