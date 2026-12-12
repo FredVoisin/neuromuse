@@ -747,6 +747,25 @@
       (is nuls 1 "2003 : seul le premier pas (A = 1 partout) est sans reponse")
       (is hors 0 "2003 : reponse dans [0, 1]"))))
 
+(subtest "rosom :kaipainen-2003 : detection de periode (Kaipainen & Ilmonen 2003, 3.2)"
+  ;; sinusoide de 30 pas, 49 cellules : chaque victoire referme une periode (Z = A, eq. 6),
+  ;; les voisins s'y accordent (eq. 8) ; le code de 2004 augmente toutes les periodes
+  (flet ((periodes (modele)
+           (let* ((*random-state* (sb-ext:seed-random-state 1))
+                  (r (make-instance 'rosom :size 49 :input 1 :model modele)))
+             (setf (learn-fact r) 0.1 (entrainement-rate r) 0.1)
+             (dotimes (i 1200 (mapcar #'second (input-context r)))
+               (setf (radius r) (* 2.0 (expt 0.25 (/ i 1200.0)))
+                     (input r) (vector (+ 0.5 (* 0.45 (sin (/ (* 2 pi i) 30))))))
+               (learn r)))))
+    (let ((zs (periodes :kaipainen-2003)))
+      (is (nth 24 (sort (copy-list zs) #'<)) 30 :test #'= "2003 : periode mediane = celle des donnees")
+      (ok (>= (count-if (lambda (z) (<= (abs (- z 30)) 3)) zs) 25)
+          "2003 : la plupart des cellules a +-10 % de la periode"))
+    (let ((zs (periodes :cirm-2004)))
+      (ok (every (lambda (z) (= z (first zs))) zs)
+          "2004 : toutes les periodes egales (augmentees du meme taux a chaque pas)"))))
+
 (subtest "rsom : recurrent SOM (Koskela et al.)"
   (flet ((poids (m) (mapcar (lambda (nr) (mapcar #'cadr (net nr))) (net m)))
          (entrainer (m pas &optional (tirage (lambda () (vector (random 1.0) (random 1.0) (random 1.0)))))

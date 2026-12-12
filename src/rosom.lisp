@@ -25,17 +25,22 @@
    (context-on :initform 1 :initarg :context-on :accessor context-on :type number)
    ;; Le modele (Dec. 2026) :
    ;;  :CIRM-2004 (defaut, inchange) -- le ROSOM ecrit au CIRM en 2004 ;
-   ;;  :KAIPAINEN-2003 -- le meme, avec la fonction de transfert du ROSOM de
-   ;;    Kaipainen & Ilmonen 2003 telle que la decrivent Hynna & Kaipainen
-   ;;    ("Activation-Based Recursive Self-Organizing Maps", TF1, "essentially
-   ;;    the same as that used in the ROSOM model of [11], minus the oscillatory
-   ;;    component") : reponse (1 - |v - w|/2)^rho, v et w ramenes a une longueur
-   ;;    de 1 (section "Le ROSOM de 2003" plus bas) ;
+   ;;  :KAIPAINEN-2003 -- celui de Kaipainen & Ilmonen, "Period detection and
+   ;;    representation by recurrent oscillatory self-organizing map",
+   ;;    Neurocomputing 55 (3-4), 2003, p. 699-710, dont le code de 2004 est une
+   ;;    transcription : meme code, avec la detection de periode (eq. 6), le
+   ;;    contexte qui expire, l'entrainement de l'eq. 8 seul, et des distances
+   ;;    bornees (slot TRANSFERT) (section "Le ROSOM de 2003" plus bas) ;
    ;;  :KAIPAINEN-1997 -- celui de Kaipainen, Papadopoulos & Karhu, MAICS-97,
    ;;    p. 35-40 (section "Le ROSOM de 1997" plus bas). Les slots qui suivent ne
    ;;    servent qu'a :KAIPAINEN-1997 ; les parametres entre parentheses sont ceux
    ;;    de l'article.
    (model :initform :cirm-2004 :initarg :model :accessor model)
+   (transfert :initform :rms :initarg :transfert :accessor transfert
+              :documentation "Pour :KAIPAINEN-2003, la distance de 1 - d : :RMS (defaut),
+|v - w| / sqrt(dimension), dans [0, 1] puisque l'article borne P, V et S a ]0, 1[ ;
+ou :HYNNA, TF1 de Hynna & Kaipainen, |v' - w'| / 2 sur des vecteurs ramenes a une
+longueur de 1 (inutilisable sur une entree d'un seul canal : elle vaut toujours 1).")
    (poids-contexte :initform 0.5 :initarg :poids-contexte :accessor poids-contexte
                    :documentation "gamma : poids des etats reinjectes face a l'entree (50 %).")
    (drive :initform 1.0 :initarg :drive :accessor drive
@@ -149,6 +154,21 @@ ages a AGE-OPTIMAL, cadence 1/DUREE-CYCLE, erreur lissee 1. Sans effet sur
 		    (list (1+ (car n)) (cadr n)
 			  (funcall #'min 1 (/ (1+ (car n)) (cadr n))))))))) )  ;;; A, Z, A / Z
 
+(defun conteur-2003 (winner rosom)
+  "Compteurs et contexte du ROSOM de Kaipainen & Ilmonen 2003 (MODEL
+:KAIPAINEN-2003). Meme representation que CONTEUR : (A Z S) par cellule, A
+etant le nombre de pas depuis la derniere victoire tel que le verra le pas
+suivant (1 pour le gagnant, A + 1 pour les autres). Le contexte est la phase
+S = A(t)/Z, A(t) = A - 1 les pas ecoules a l'instant t (0 pour le gagnant, eq.
+7), remise a 0 quand elle depasse 1 (\"expired anticipation\") -- et non bornee
+a 1 comme dans CONTEUR."
+  (setf (input-context rosom)
+        (loop for n in (input-context rosom) for i from 0
+              collect (let* ((a (if (= winner i) 1 (1+ (car n))))
+                             (z (cadr n))
+                             (s (/ (- a 1) z)))
+                        (list a z (if (> s 1) 0 s))))))
+
 ; (setq titi (make-instance 'rosom :name 'titi :topology (list 5 36)))
 ; (init titi)
 ; (net titi)
@@ -197,19 +217,31 @@ longueur des synapses comme SOM, puisque (net self) est
 ;; la SOM, cf. NEUROMUSE-DISTANCE) sans le contexte, quand LEARN prenait la
 ;; reponse ci-dessous : les deux pouvaient designer deux cellules differentes
 ;; pour la meme entree.
-;;;; Le ROSOM de 2003 (MODEL :KAIPAINEN-2003). Hynna & Kaipainen (eq. 1-3 et
-;;;; tableau 1) : reponse = reponse de contenu x reponse de contexte, chacune
-;;;; TF1 = (1 - |v - w|/2)^rho, ou v (l'entree, ou le contexte) et w (les poids)
-;;;; sont de longueur 1 ; rho = CONTENT-ON (alpha) et CONTEXT-ON (beta). Deux
-;;;; vecteurs de longueur 1 sont a moins de 2 l'un de l'autre : la reponse reste
-;;;; dans [0, 1], sans jamais changer de signe -- ce qui manquait au code de 2004,
-;;;; ou la distance n'etait ni normalisee ni divisee par 2 et depassait 1 des que
-;;;; la dimension grandissait. Ici : entree et contexte ramenes a 1 avant le calcul,
-;;;; les poids ramenes a 1 pour la distance seulement, et l'apprentissage tire les
-;;;; poids vers l'entree et le contexte normalises (ils restent donc pres de la
-;;;; sphere). Tout le reste est le code de 2004 : le facteur (1 - 1/A), le
-;;;; contexte min(1, A/Z), les periodes et leur synchronisation -- la composante
-;;;; oscillante de 2003 n'est pas decrite par Hynna & Kaipainen.
+;;;; Le ROSOM de 2003 (MODEL :KAIPAINEN-2003). Kaipainen & Ilmonen 2003, numeros
+;;;; d'equations de l'article :
+;;;;  (1) g_i = a_i^kappa b_i^lambda (1 - 1/A_i), a = 1 - |W - P|, b = 1 - |V - S(t-1)|
+;;;;      kappa = CONTENT-ON, lambda = CONTEXT-ON
+;;;;  (2) gagnant = max g_i
+;;;;  (3-5) W et V tires vers P et S, taux alpha = LEARN-FACT, voisinage gaussien
+;;;;  (6) Z_gagnant = A_gagnant : chaque victoire referme une periode
+;;;;  (7) A_gagnant = 0
+;;;;  (8) Z_i += beta q(i, gagnant) (Z_gagnant - Z_i), beta = ENTRAINEMENT-RATE
+;;;;  contexte S_i = A_i/Z_i, remis a 0 quand il depasse 1 (CONTEUR-2003)
+;;;; Le code de 2004 en est une transcription, a trois ecarts pres : pas d'eq. 6
+;;;; (les periodes ne detectaient rien), S borne a 1 au lieu d'expirer (et 1/A
+;;;; pour le gagnant), et toutes les periodes augmentees d'ENTRAINEMENT-RATE a
+;;;; chaque pas, en plus de l'eq. 8. Choisi ici, l'article ne le disant pas : la
+;;;; norme |.|. Prise telle quelle (comme en 2004), elle depasse 1 des que la
+;;;; dimension grandit (le contexte a une composante par cellule) et la reponse
+;;;; s'annule ; d'ou TRANSFERT : :RMS (defaut) |v - w|/sqrt(dim), dans [0, 1]
+;;;; puisque l'article borne P, V, S a ]0, 1[ ; :HYNNA, TF1 de Hynna & Kaipainen
+;;;; ("Activation-Based Recursive Self-Organizing Maps" : "essentially the same as
+;;;; that used in the ROSOM model of [11], minus the oscillatory component"),
+;;;; (1 - |v' - w'|/2) sur des vecteurs de longueur 1, poids appris vers l'entree
+;;;; et le contexte normalises -- inutilisable sur un seul canal (toujours 1).
+;;;; V est appris vers S(t-1), le contexte qui a servi a choisir le gagnant
+;;;; (l'eq. 4 ecrit S(t)). Le voisinage est celui du code de 2004,
+;;;; exp(-r^2/(2 RADIUS)^2), soit sigma = 2 RADIUS dans l'eq. 5.
 
 (defun vecteur-unite (v)
   "V divise par sa norme euclidienne, en vecteur ; V nul reste nul."
@@ -234,16 +266,18 @@ haut) ; pour :KAIPAINEN-1997, voir ROSOM-1997-GAGNANT."
     (multiple-value-bind (k score) (rosom-1997-gagnant rosom)
       (return-from rosom-gagnant (values k score))))
   (let* ((k2003 (eq (model rosom) :kaipainen-2003))
-         (input (if k2003 (vecteur-unite (input rosom)) (input rosom)))
+         (hynna (and k2003 (eq (transfert rosom) :hynna)))
+         (input (if hynna (vecteur-unite (input rosom)) (input rosom)))
          (n (cadr (topology rosom)))
          (w-som (car (net rosom)))
          (w-rosom (cadr (net rosom)))
          (context (let ((c (coerce (loop for c in (input-context rosom) collect (third c)) 'vector)))
-                    (if k2003 (vecteur-unite c) c)))
-         ;; :KAIPAINEN-2003 : |v - w|/2 sur des vecteurs de longueur 1 ; sinon |v - w|
-         (dist (if k2003
-                   (lambda (w v) (/ (euclidian (vecteur-unite w) v) 2))
-                   #'euclidian))
+                    (if hynna (vecteur-unite c) c)))
+         ;; :KAIPAINEN-2003 : |v - w| / sqrt(dim) (:RMS), ou |v' - w'|/2 sur des
+         ;; vecteurs de longueur 1 (:HYNNA) ; :CIRM-2004 : |v - w|
+         (dist (cond (hynna (lambda (w v) (/ (euclidian (vecteur-unite w) v) 2)))
+                     (k2003 (lambda (w v) (/ (euclidian w v) (sqrt (max 1 (length v))))))
+                     (t #'euclidian)))
          (temp-som (temp-som rosom))
          (temp-rosom (temp-rosom rosom))
          (content-on (content-on rosom))
@@ -329,12 +363,18 @@ signature de SOM, sont ignores."
 	  context (coerce
 		   (loop for c in (input-context rosom) collect (third c))
 		   'vector))
-    ;; :KAIPAINEN-2003 : les poids apprennent vers l'entree et le contexte normalises
-    (when (eq (model rosom) :kaipainen-2003)
+    ;; :KAIPAINEN-2003 :HYNNA : les poids apprennent vers l'entree et le contexte normalises
+    (when (and (eq (model rosom) :kaipainen-2003) (eq (transfert rosom) :hynna))
       (setf input (vecteur-unite input)
             context (vecteur-unite context)))
     (setf winner (multiple-value-list (rosom-gagnant rosom)))
-       (conteur (car winner) rosom)  ;;<---
+       (if (eq (model rosom) :kaipainen-2003)
+           ;; 2003, eq. 6 : la victoire referme une periode, Z_gagnant = A_gagnant ;
+           ;; puis eq. 7 et le contexte qui expire (CONTEUR-2003)
+           (let ((cw (nth (car winner) (input-context rosom))))
+             (setf (cadr cw) (car cw))
+             (conteur-2003 (car winner) rosom))
+           (conteur (car winner) rosom))  ;;<---
        (setf (winner rosom) (car winner))
        ;;; voila, on a fixe ici les frequences et phases du rosom
        ;; VOISINS wants the grid width (not the neuron count N) as its third
@@ -394,11 +434,14 @@ signature de SOM, sont ignores."
          ;; jamais deux sans trois : maintenant, on tend a synchroniser les gagnants...
          ;;SYNCHRO du ROSOM
        (when (not (zerop entrainement-rate))
+	 ;; 2004 : toutes les periodes augmentent du taux a chaque pas -- absent de
+	 ;; l'article de 2003 (eq. 8 : seulement les voisins, vers Z du gagnant)
+	 (unless (eq (model rosom) :kaipainen-2003)
 	 (loop for i from 0 to (1- n)
 	       do
 	       (setf (cadr (nth i (input-context rosom)))
 		     (+ (cadr (nth i (input-context rosom)))
-			entrainement-rate)))
+			entrainement-rate))))
 	 ;;SYNCHRO des neurones voisins du ROSOM
 	 (loop for flat in flat-voisins for p from 0 to (1- (length flat-voisins))
 	       do

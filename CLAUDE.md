@@ -369,13 +369,17 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   prints its summary line only when `verbose`; `find-winner` returns `(k response)`, stores k in `winner` too (read the
   slot rather than calling `find-winner` again: each call recomputes every distance and redraws the noise) and does not
   advance the context, so after `learn` read `(winner r)` (`examples/rosom-sine-demo.lisp` does).
-  Slot `model` (Dec. 2026): `:cirm-2004` (default, the code above, unchanged bit for bit), `:kaipainen-2003` (the
-  same code with the transfer function of Kaipainen & Ilmonen 2003 as Hynna & Kaipainen describe it, "Activation-Based
-  Recursive Self-Organizing Maps", TF1: input, context and weights brought to unit length, response
-  (1 - |v - w|/2)^rho per map, so always in [0, 1]; learning pulls the weights toward the normalized input/context;
-  `vecteur-unite`; the 2003 oscillatory component and period entrainment are not described there, so the 2004 ones
-  are kept. Measured: 64 inputs of 64 dimensions, 2004 has no positive response at all, 2003 only at the first step)
-  or `:kaipainen-1997`, the
+  Slot `model` (Dec. 2026): `:cirm-2004` (default, the code above, unchanged bit for bit), `:kaipainen-2003`
+  (Kaipainen & Ilmonen, Neurocomputing 55, 2003, of which the 2004 code is a transcription, eqs. in the comment above
+  `vecteur-unite`; rewritten Dec. 12, 2026 once the paper was read, the same day it was first added from Hynna &
+  Kaipainen's description only): context = phase A/Z reset to 0 above 1 (`conteur-2003`; 2004 clamps at 1), period
+  detection Z_winner = A_winner (eq. 6, missing in 2004), entrainment of eq. 8 only (2004 also adds
+  `entrainement-rate` to every Z each step, so all periods end equal: 241 after 2400 steps at 0.1), and slot
+  `transfert`: `:rms` (default, |v - w|/sqrt(dim), in [0, 1] since the paper bounds P, V, S to ]0, 1[) or `:hynna`
+  (TF1 of Hynna & Kaipainen, "Activation-Based Recursive Self-Organizing Maps": unit vectors, 1 - |v' - w'|/2, weights
+  learnt toward the normalized input/context, `vecteur-unite`; useless on a one-channel input). Measured (paper 3.2):
+  100 cells, a sine of period 60 to 160 steps, 2400 steps: median period within 2 %, 52-94 % of the cells within
+  10 %; period 40 gives 80) or `:kaipainen-1997`, the
   ROSOM of Kaipainen, Papadopoulos & Karhu, MAICS-97 pp. 35-40 (equations numbered as in the paper, in the comment
   above `etat-rosom-1997`): one map over (x', gamma S') — its input weights in the content neurons, its context
   weights in the context neurons, so `net` keeps its shape —, normalized Manhattan distance, winner = max R S^epsilon

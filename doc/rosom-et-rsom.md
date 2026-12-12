@@ -21,7 +21,7 @@ Ce document décrit ce que fait chaque version, ce qui change de l'une à l'autr
 ```
 som                                 (ann)  carte de Kohonen
 |-- rosom   :model :cirm-2004        le code écrit au CIRM en 2004 (défaut, inchangé)
-|           :model :kaipainen-2003   le même, avec la fonction de transfert de 2003
+|           :model :kaipainen-2003   l'article de 2003, dont le code de 2004 est une transcription
 |           :model :kaipainen-1997   l'article de 1997 (MAICS-97), une seule carte
 `-- rsom    :fuite a                 Varsta et al. 1997, Koskela et al. ; fuite 1 = la som
 ```
@@ -42,8 +42,8 @@ cible de l'apprentissage.
 | Kaipainen, Papadopoulos & Karhu, « Recurrent Oscillatory Self-organizing Map: Adapting to Complex Environmental Periodicities », *Lecture Notes in Computer Science*, 1997 (résumé d'une page) | la synchronisation n'a lieu que si la durée de cycle initiale est assez proche de la période des données, et si cette période ne dépasse pas le nombre de cellules | section 5 |
 | Kaipainen, Papadopoulos & Karhu, « MuSeq recurrent oscillatory self-organizing map », WSOM'97 | la même famille (MuSeq) | non lu |
 | Kaipainen & Karhu, « Bringing Knowing-When and Knowing-What Together… (ROSOM) », *Minds and Machines* 10 : 203-229, 2000 | la version intermédiaire | **à trouver** |
-| Kaipainen & Ilmonen, « Period detection and representation by recurrent oscillatory self-organizing map », *Neurocomputing* 55 (3-4) : 699-710, 2003 | la version de référence | **à trouver** ; connue par Hynna & Kaipainen |
-| Hynna & Kaipainen, « Activation-Based Recursive Self-Organizing Maps: A General Formulation and Empirical Results » | la forme générale (ARSOM) ; la fonction de transfert TF1, « essentially the same as that used in the ROSOM model of [Kaipainen & Ilmonen 2003], minus the oscillatory component » | `:kaipainen-2003` |
+| Kaipainen & Ilmonen, « Period detection and representation by recurrent oscillatory self-organizing map », *Neurocomputing* 55 (3-4) : 699-710, 2003 | les équations 1 à 8 du ROSOM qu'a transcrit le code de 2004 : réponse, contexte de phase, détection de période, entraînement | `:kaipainen-2003` |
+| Hynna & Kaipainen, « Activation-Based Recursive Self-Organizing Maps: A General Formulation and Empirical Results » | la forme générale (ARSOM) ; la fonction de transfert TF1, « essentially the same as that used in the ROSOM model of [Kaipainen & Ilmonen 2003], minus the oscillatory component » | `:transfert :hynna` |
 | Varsta, Millán & Heikkonen, ICANN'97 ; Koskela, Varsta, Heikkonen & Kaski, « Temporal Sequence Processing using Recurrent SOM » | la RSOM : intégrateur à fuite sur le vecteur d'écart, règle d'apprentissage | `rsom` |
 | Varsta, Heikkonen, Lampinen & Millán, « Temporal Kohonen Map and the Recurrent Self-Organizing Map: Analytical and Experimental Comparison », *Neural Processing Letters* 13 : 237-251, 2001 | pourquoi la RSOM corrige la TKM (Chappell & Taylor 1993) | piste, section 8 |
 
@@ -100,46 +100,90 @@ bruit : mêmes gagnants, mêmes poids des deux cartes, même contexte.
   dimensions : aucune réponse positive en 400 pas.
 - **Les périodes n'apprennent pas de période.** Z ne fait qu'augmenter (tous les Z de `entrainement-rate` à chaque
   pas), et les voisins sont tirés vers le Z du gagnant, jamais vers l'âge A auquel il a gagné. Rien ne relie Z à la
-  période observée des données.
+  période observée des données. Mesuré sur une sinusoïde (section 4) : après 2 400 pas, toutes les périodes valent
+  1 + 2 400 × 0,1 = 241, quelle que soit la période des données.
+- **Ce sont des écarts à l'article de 2003**, dont ce code est une transcription (section 4) : l'article donne la
+  détection de période (Z_gagnant = A_gagnant) et un contexte qui expire au lieu d'être bloqué à 1, et n'augmente pas
+  toutes les périodes à chaque pas.
 - Le voisinage n'utilise ni `grid-distance` ni les options `:lattice`/`:boundary` de `topology` (grille carrée bornée
   seulement), contrairement à la `som`.
 
 ## 4. Le `rosom` de 2003 (`:model :kaipainen-2003`)
 
-### Ce qui change par rapport à 2004
+D'après Kaipainen & Ilmonen 2003, lu le 12 décembre 2026. Une première version de `:kaipainen-2003`, écrite le même
+jour avant d'avoir l'article, ne reprenait que la fonction de transfert décrite par Hynna & Kaipainen ; elle reste
+disponible par `:transfert :hynna`, mais le reste du modèle a changé (section 9).
 
-Hynna & Kaipainen décrivent la réponse d'une cellule comme le produit d'une réponse de contenu et d'une réponse de
-contexte (leurs éq. 1-3), chacune donnée par la même fonction de transfert. Pour le ROSOM de 2003, c'est TF1 :
+### Les équations de l'article
+
+Chaque cellule i a des poids de contenu W_i (vers l'entrée P, composantes dans ]0, 1[), des poids de contexte V_i (une
+composante par cellule), un compteur A_i (pas depuis sa dernière victoire) et une période Z_i. Le contexte est la
+**phase** de chaque cellule dans son cycle :
 
 ```
-TF1(v, w, rho) = (1 - |v - w| / 2)^rho      avec |v| = |w| = 1, composantes >= 0
+S_i = A_i / Z_i,  remis à 0 s'il dépasse 1 (« expired anticipation »)
 ```
+
+Une cellule proche de 0 vient de gagner, une cellule proche de 1 devrait gagner bientôt, 0 au-delà : l'attente a
+expiré.
+
+| Éq. | | |
+|---|---|---|
+| 1 | réponse | g_i = a_i^κ b_i^λ (1 - 1/A_i), a_i = 1 - ‖W_i - P‖, b_i = 1 - ‖V_i - S(t-1)‖ ; κ = `content-on`, λ = `context-on` |
+| 2 | gagnant | max g_i |
+| 3-5 | poids | W et V tirés vers P et S, taux α = `learn-fact`, voisinage gaussien |
+| 6 | **détection de période** | **Z_gagnant = A_gagnant** : chaque victoire referme une période |
+| 7 | remise à zéro | A_gagnant = 0 |
+| 8 | entraînement | Z_i += β q(i, gagnant) (Z_gagnant - Z_i), β = `entrainement-rate` |
+
+L'article donne quatre modes (tableau 1) : apprendre et réagir (α = β = 0,1, κ = λ = 1), réagir (α = β = 0), rappel
+sans entrée (κ = 0 : le contexte seul choisit le gagnant), et SOM (λ = 0).
+
+### Ce qui change par rapport au code de 2004
+
+Le code de 2004 en est une transcription, à trois écarts près :
 
 | | `:cirm-2004` | `:kaipainen-2003` |
 |---|---|---|
-| entrée x | telle quelle | ramenée à une longueur de 1 (`vecteur-unite`) |
-| contexte C | tel quel | ramené à une longueur de 1 |
-| poids, pour la distance | tels quels | ramenés à une longueur de 1 au moment du calcul |
-| réponse de contenu | max(0, 1 - \|x - w\|)^content-on | (1 - \|x - w\|/2)^content-on |
-| réponse de contexte | max(0, 1 - \|C - v\|)^context-on | (1 - \|C - v\|/2)^context-on |
-| cible de l'apprentissage | x et C | x et C normalisés : les poids restent près de la sphère unité |
-| réponse possible | souvent nulle partout en grande dimension | toujours dans [0, 1] |
+| contexte d'une cellule | min(1, A/Z), bloqué à 1 ; 1/A pour le gagnant | A/Z, **remis à 0 au-delà de 1** ; 0 pour le gagnant (`conteur-2003`) |
+| période du gagnant | inchangée | **Z_gagnant = A_gagnant** (éq. 6) |
+| entraînement | toutes les Z + `entrainement-rate`, puis voisins vers Z_gagnant | voisins vers Z_gagnant seulement (éq. 8) |
+| distance dans 1 - d | ‖v - w‖ | ‖v - w‖ / √dimension (`:transfert :rms`) |
 
-Deux vecteurs de longueur 1 sont à moins de 2 l'un de l'autre : la réponse ne s'annule qu'en un point. Mesuré avec 64
-cellules et des entrées de 64 dimensions : seul le premier pas, où A = 1 partout, est sans réponse positive (30 pas
-sur 30 pour 2004 dans ce test ; 1 sur 400 contre 400 sur 400 sur un essai plus long). C'est le test
-« rosom :kaipainen-2003 ».
+Le reste est commun : le facteur réfractaire (1 - 1/A), les deux cartes, l'apprentissage des poids, le voisinage.
 
-### Ce qui reste celui de 2004
+### Ce qui est choisi ici
 
-Hynna & Kaipainen retirent volontairement la **composante oscillante** du ROSOM de 2003. Leur article ne dit donc ni
-comment l'état de chaque cellule oscille, ni comment la période s'ajuste. En attendant l'article, `:kaipainen-2003`
-garde tout le reste de 2004 : le facteur (1 - 1/A), le contexte min(1, A/Z), les compteurs, l'entraînement des
-périodes et le voisinage.
+- **La norme ‖·‖.** L'article ne dit pas comment la borner. Prise telle quelle, comme en 2004, elle dépasse 1 dès que la
+  dimension grandit (le contexte a une composante par cellule, de 100 à 225 dans l'article), et la réponse s'annule
+  partout. Le slot `transfert` choisit :
+  - `:rms` (défaut) : ‖v - w‖ / √dimension, toujours dans [0, 1] puisque l'article borne P, V et S à ]0, 1[ ;
+  - `:hynna` : TF1 de Hynna & Kaipainen, 1 - ‖v' - w'‖/2 sur des vecteurs ramenés à une longueur de 1, les poids
+    appris vers l'entrée et le contexte normalisés. Inutilisable sur une entrée d'un seul canal, comme les sinusoïdes
+    de l'article : un nombre positif normalisé vaut toujours 1.
+- V est appris vers S(t - 1), le contexte qui a servi à choisir le gagnant (l'éq. 4 écrit S(t)).
+- Le voisinage est celui du code de 2004, exp(-r²/(2 `radius`)²), soit σ = 2 `radius` dans l'éq. 5.
+- Les périodes partent à 1, comme en 2004. L'article ne donne pas leur valeur initiale.
 
-`:kaipainen-2003` est donc **une étape**. Quand l'article de 2003 sera lu, ce qui vient encore de 2004 sera remplacé
-par l'oscillation et la détection de période de 2003, et le comportement de `:kaipainen-2003` changera. Il faudra le
-noter dans `CLAUDE.md` et ici, avec la date.
+### Mesuré
+
+- **Détection de période** (article, 3.2) : 100 cellules, une sinusoïde à un canal de période T, 2 400 pas en mode
+  « apprendre et réagir », rayon 3 → 0,5, 2 graines. Période médiane des cellules, et part des cellules à ±10 % de T :
+
+  | T | 40 | 60 | 80 | 100 | 120 | 140 | 160 |
+  |---|---|---|---|---|---|---|---|
+  | `:kaipainen-2003` | 80 (0-42 %) | 60 (67-75 %) | 79-80 (93-94 %) | 98-99 (82-87 %) | 118 (52-73 %) | 138 (65-71 %) | 156-158 (53-58 %) |
+  | `:cirm-2004` | 241 (0 %) | 241 | 241 | 241 | 241 | 241 | 241 |
+
+  De 60 à 160, la période est trouvée à 2 % près. À 40, les cellules gagnent un cycle sur deux et prennent 80 ;
+  l'article donne aussi une plage de détection limitée. Test « rosom :kaipainen-2003 : détection de période » : 49
+  cellules, T = 30, 1 200 pas.
+- **Montée et descente d'une sinusoïde** (article, 3.1 et figure 1) : 60 pas, 100 cellules, puis une période en mode
+  « réagir ». Distance moyenne sur la grille entre les gagnants de deux valeurs égales, l'une montante, l'autre
+  descendante : 2,5 à 3,5 cases sans contexte (λ = 0, la SOM de l'article), 3,2 à 5,9 avec (λ = 1, 3 graines). Le
+  contexte sépare les deux sens, mais nettement sur deux graines sur trois seulement.
+- **Réponse en grande dimension** : 64 cellules, entrées de 64 dimensions ; seul le premier pas (A = 1 partout) est
+  sans réponse positive (test « rosom :kaipainen-2003 : réponses toujours dans [0, 1] »), contre tous pour 2004.
 
 ## 5. Le `rosom` de 1997 (`:model :kaipainen-1997`)
 
@@ -248,7 +292,7 @@ euclidienne, comme dans l'article), ni `temp`, ni `stdp`. `save` écrit maintena
 | | Mémoire | Contexte | Période | Gagnant | Normalisation | Statut |
 |---|---|---|---|---|---|---|
 | `rosom :cirm-2004` | âge A et période Z par cellule | min(1, A/Z), carte de contexte | Z par cellule, ne fait qu'augmenter | max produit contenu x contexte x (1 - 1/A) | aucune | historique, corrigé, inchangé quand une réponse existe |
-| `rosom :kaipainen-2003` | idem | idem | idem (2004 en attendant l'article) | idem, avec TF1 | vecteurs unité, d/2 | réponse toujours définie ; oscillation de 2003 à venir |
+| `rosom :kaipainen-2003` | idem | phase A/Z, remise à 0 au-delà de 1 | Z_gagnant = A_gagnant, voisins accordés | idem | d/√dim (`:rms`) ou TF1 (`:hynna`) | détecte la période d'une sinusoïde (60 à 160 pas) |
 | `rosom :kaipainen-1997` | âge A par cellule, état S(A) oscillant | S de toutes les cellules dans l'entrée U | une cadence T globale, adaptée | max R·S^ε | `:somme`, `:max` ou aucune | équations vérifiées ; avec du bruit sur les poids, entraînement vers la période des données (pas exactement) |
 | `rsom` | écart intégré y par cellule | implicite dans y | aucune | min \|y\| | aucune | validée (fuite 1 = `som`, tâche des paires) |
 
@@ -258,20 +302,18 @@ Chaque piste est indiquée avec ce qu'elle changerait dans le code. Aucune n'est
 
 **`rosom`**
 
-1. **L'article de 2003** (Kaipainen & Ilmonen) : remplacer dans `:kaipainen-2003` ce qui vient encore de 2004. Il
-   s'agit de l'état oscillant et de la détection de période (probablement une phase et une fréquence par cellule,
-   d'après Huang et al., qui citent « a SOM with explicit phase variables for each node »), et peut-être de la règle
-   d'apprentissage du contexte. Les slots du modèle 1997 (âges, états) pourront sans doute resservir.
+1. **`:kaipainen-2003`** : reproduire le mode rappel (κ = 0, la carte rejoue la forme d'onde sans entrée, figure 4 de
+   l'article) et la sinusoïde à deux composantes (périodes 40 et 60, l'article trouve leur PPCM, 120) ; essayer
+   des périodes initiales autres que 1.
 2. **L'article de 2000** (Kaipainen & Karhu, *Minds and Machines*) : s'il diffère de 1997 et de 2003, une valeur
    `:kaipainen-2000` de plus. Il pourrait aussi éclairer l'entraînement que `:kaipainen-1997` ne reproduit pas.
 3. **`:kaipainen-1997`** : il s'entraîne avec du bruit sur les poids, mais vers 24-26 plutôt que vers 23, et sans
    les attracteurs de demi-période. À essayer : ε, γ et le rayon (que l'article ne donne pas), un R calculé sur la
    seule partie entrée, ou une valeur par défaut de `bruit-poids`. Le bruit pourrait aussi venir d'ailleurs que des
    poids (de l'âge du gagnant, par exemple), pour casser le verrouillage sur un cycle entier.
-4. **Les fonctions de transfert des ARSOM** (Hynna & Kaipainen, tableau 1) : un slot `transfert` qui choisirait TF1
-   (2003), les trois fonctions fondées sur le cosinus (TF2-TF4, sans normalisation des vecteurs) ou TF5 =
-   exp(-ρ|v - w|²), celle de la RecSOM de Voegtlin. Ce serait le même produit contenu x contexte, avec une autre
-   fonction.
+4. **Les fonctions de transfert des ARSOM** (Hynna & Kaipainen, tableau 1) : le slot `transfert` existe (`:rms`,
+   `:hynna` = TF1) ; y ajouter les trois fonctions fondées sur le cosinus (TF2-TF4, sans normalisation des vecteurs)
+   et TF5 = exp(-ρ|v - w|²), celle de la RecSOM de Voegtlin.
 5. **Le voisinage de la `som`** pour toutes les versions : passer par `grid-distance` et `topology`, pour les grilles
    hexagonales et le tore.
 
@@ -292,3 +334,7 @@ Chaque piste est indiquée avec ce qu'elle changerait dans le code. Aucune n'est
 - Une `som` sauvée garde sa forme de fichier. Seule différence : `make-instance` y nomme maintenant la classe de
   l'instance (`som` ou `rsom`), et non toujours `som`.
 - `(winner r)` contient toujours un rang, pour la `som`, le `rosom` et la `rsom`.
+- `:kaipainen-2003` a changé le 12 décembre 2026, le jour même de son ajout, quand l'article a été lu : d'abord le
+  code de 2004 avec la fonction de transfert de Hynna & Kaipainen, puis le modèle de l'article (contexte qui expire,
+  détection de période, entraînement de l'éq. 8, distance `:rms`). Pour retrouver la fonction de transfert de la
+  première version, `:transfert :hynna` ; le reste n'est plus disponible.
