@@ -53,6 +53,14 @@ comme avant dec. 2026. A donner des que l'on regle SLOPE (main, OSC, GP) sur un
 reseau dont les couches cachees et la sortie n'ont pas la meme fonction : avec
 des couches cachees RELU et une sortie LOGISTIC, une seule pente multiplie les
 unes et divise l'autre (leurs effets s'annulent pour une couche cachee).")
+   (biais :initform nil
+	  :initarg :biais
+	  :accessor biais
+	  :documentation "Biais des cellules cachees : NIL (defaut), pas de biais, comme depuis 1999 ;
+T, un biais par cellule cachee, nul au depart (cree au premier LEARN ou RUN-MLP) ;
+ou une liste par couche cachee, un nombre par cellule. Ajoute a la somme ponderee
+avant HIDDEN-FUN, appris comme un poids d'entree constante 1. Range a part, pas
+dans une colonne des matrices de NET : la forme de NET ne change pas.")
    (hidden-fun :initform #'logistic
 	  :initarg :hidden-fun
 	  :reader hidden-fun
@@ -107,6 +115,22 @@ unes et divise l'autre (leurs effets s'annulent pour une couche cachee).")
 (defun pente-sortie (mlp)
   "La pente de la sortie de MLP : OUT-SLOPE, ou SLOPE si elle est NIL."
   (or (out-slope mlp) (slope mlp)))
+
+(defun biais-mlp (mlp)
+  "Les biais des couches cachees de MLP (une liste par couche), ou NIL ; si
+le slot BIAIS vaut T, les cree nuls."
+  (when (eq (biais mlp) t)
+    (setf (biais mlp) (mapcar #'(lambda (n) (make-list n :initial-element 0.0)) (hidden-size mlp))))
+  (biais mlp))
+
+(defun ajouter-biais (sommes biais)
+  "SOMMES plus BIAIS, composante par composante ; SOMMES si BIAIS est NIL."
+  (if biais (mapcar #'+ sommes biais) sommes))
+
+(defun corriger-biais (biais signal n radius)
+  "BIAIS corriges par le signal d'erreur SIGNAL, au taux N : le poids d'une
+entree constante 1, par ACCUMULATE-WEIGHTS (donc RADIUS aussi)."
+  (mapcar #'car (accumulate-weights (mapcar #'list biais) (list signal) (list (list 1.0)) n :radius radius)))
 
 (defmacro make-MLP (name in out &rest hid)
   ;; expands to CODE that builds the instance at load/run time (not a
@@ -210,6 +234,7 @@ l'appelant)."
 	(thresh (threshold mlp))
 	(hidden-answer-cell (list))
 	(slope (slope mlp))
+	(biais (biais-mlp mlp))
 	output-answer-cell
 	out-signal-error
 	(hidden-signal-error (list))
@@ -220,7 +245,8 @@ l'appelant)."
     (dotimes (down (- (length (net mlp)) 1))  ;; 1- activation = top->down
       ;; chaque couche lit la precedente, (car hidden-answer-cell) : l'ancien
       ;; (nth (1- down) ...) lisait, des la 3e couche cachee, une couche plus haute
-      (let ((s (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))))
+      (let ((s (ajouter-biais (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))
+                              (nth down biais))))
 	(push s hidden-sums)
 	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell)))
     (setf output-sums (matrix-vector (car (last net)) (car hidden-answer-cell))
@@ -253,6 +279,10 @@ l'appelant)."
 							    (nth (- down 1) hidden-answer-cell)
 							    (nth down hidden-signal-error)
 							    learn :radius radius))))
+    (when biais
+      (setf (biais mlp) (loop for b in biais
+                              for d in hidden-signal-error
+                              collect (corriger-biais b d learn radius))))
     (setf (car (last (net mlp))) (update-output-weights (car (last net))
 							(car (last hidden-answer-cell))
 							out-signal-error
@@ -263,16 +293,19 @@ l'appelant)."
 
 (defmethod run-mlp ((mlp mlp) &key in)  ;in pour method rmlp...
     (let ((hidden-answer-cell (list))
+	  (biais (biais-mlp mlp))
 	  (net (noise mlp (net-temp mlp))))
      (check-shape mlp :input (or in (input mlp)))
      (dotimes (w (- (length net) 1))
        (if (zerop w)
          ;; meme pente que la sortie et que LEARN (les couches cachees
          ;; l'ignoraient : SLOPE ne changeait que la couche de sortie)
-         (push (funcall (hidden-fun mlp) (matrix-vector (car net) (if in in (input mlp)))
+         (push (funcall (hidden-fun mlp) (ajouter-biais (matrix-vector (car net) (if in in (input mlp)))
+                                                        (first biais))
                         :slope (slope mlp))
 	       hidden-answer-cell)
-         (push (funcall (hidden-fun mlp) (matrix-vector (nth w net) (car hidden-answer-cell))
+         (push (funcall (hidden-fun mlp) (ajouter-biais (matrix-vector (nth w net) (car hidden-answer-cell))
+                                                        (nth w biais))
                         :slope (slope mlp))
                hidden-answer-cell)))
      (setf (output mlp)
@@ -299,6 +332,7 @@ l'appelant)."
          (history self) '()
          (creation-date self) (GET-UNIVERSAL-TIME)
          (modification-date self) '())
+   (when (biais self) (setf (biais self) t))   ; biais remis a zero
    (format t "~%MLP ~S cleared.~%" (name self))
    self)
 
@@ -455,6 +489,7 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
 	(thresh (threshold mlp))
 	(hidden-answer-cell (list))
 	(slope (slope mlp))
+	(biais (biais-mlp mlp))
 	output-answer-cell
 	out-signal-error
 	(hidden-signal-error (list))
@@ -465,7 +500,8 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
     (declare (ignorable contexte))
     (check-shape mlp :input (input mlp) :goal goal)
     (dotimes (down (- (length net) 1))  ;; 1- activation = top->down
-      (let ((s (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))))
+      (let ((s (ajouter-biais (matrix-vector (nth down net) (if (zerop down) input (car hidden-answer-cell)))
+                              (nth down biais))))
 	(push s hidden-sums)
 	(push (funcall hidden-func s :thresh thresh :slope slope) hidden-answer-cell))
       (when (couche-recurrente-p mlp down)
@@ -504,6 +540,10 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
 							    (nth (- down 1) hidden-answer-cell)
 							    (nth down hidden-signal-error)
 							    learn :radius radius))))
+    (when biais
+      (setf (biais mlp) (loop for b in biais
+                              for d in hidden-signal-error
+                              collect (corriger-biais b d learn radius))))
     (setf (car (last (net mlp))) (update-output-weights (car (last net))
 							(car (last hidden-answer-cell))
 							out-signal-error
@@ -538,15 +578,17 @@ remplacait entree et contexte)."
 	   (memoire '())
 	   (rejouer (and (meme-pas mlp) (null in)))
 	   (contexte (if rejouer (contexte-utilise mlp) (recurrent-layer-activation mlp)))
+	   (biais (biais-mlp mlp))
 	   (net (noise mlp (net-temp mlp))))
      (check-shape mlp :input (or in (input mlp)))
      (dotimes (w (1- (length net)))
        (if (zerop w)
-         (push (funcall (hidden-fun mlp) (matrix-vector (car net) (append (or in (input mlp)) contexte))
+         (push (funcall (hidden-fun mlp) (ajouter-biais (matrix-vector (car net) (append (or in (input mlp)) contexte))
+                                                        (first biais))
                         :slope (slope mlp))
 	       hidden-answer-cell)
-         (push (funcall (hidden-fun mlp) (matrix-vector (nth w net)
-							 (car hidden-answer-cell))
+         (push (funcall (hidden-fun mlp) (ajouter-biais (matrix-vector (nth w net) (car hidden-answer-cell))
+                                                        (nth w biais))
                         :slope (slope mlp))
 		      hidden-answer-cell))
        (when (couche-recurrente-p mlp w)
@@ -587,6 +629,7 @@ remplacait entree et contexte)."
          (history self) '()
          (creation-date self) (GET-UNIVERSAL-TIME)
          (modification-date self) '())
+   (when (biais self) (setf (biais self) t))   ; biais remis a zero
    (format t "~%MLP ~S cleared.~%" (name self))
    (values self))
 

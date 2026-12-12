@@ -438,7 +438,12 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `softplus-stable`; derivative slope sigma(slope s - thresh) from the sums), `boltzmann` (all take `:thresh :temp
   :learn :slope`). The slope divides in `logistic` but multiplies in `relu`/`softplus`/`linear`; an mlp/rmlp has
   `slope` (hidden layers) and, since Dec. 12, 2026, `out-slope` (output; nil = `slope`, bit for bit as before,
-  `pente-sortie`), used by `learn` and `run-mlp`. With a single slope, relu hidden layers and a logistic output, the
+  `pente-sortie`), used by `learn` and `run-mlp`. Same day, slot `biais` of mlp/rmlp: nil (default, no hidden
+  biases, bit for bit as since 1999), t (one bias per hidden cell, created at zero by `biais-mlp` on first use), or
+  a list per hidden layer; added to the weighted sum before `hidden-fun`, learnt like the weight of a constant input
+  (`corriger-biais`, through `accumulate-weights`, so `radius` too), kept apart from `net` (matrix shapes, saved
+  files, GUI, `edges` and the GP bank unchanged); `clear` resets them to zero; no noise from `net-temp`; the output
+  layer still has no bias. Gradient checked against finite differences (mlp, rmlp). With a single slope, relu hidden layers and a logistic output, the
   two effects cancelled exactly for one hidden layer. `random-listarray` (uniform
   ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
   Dec. 2026, numerical robustness: everything computes in single precision (`(float x)`, literals, `(random 1.0)`),

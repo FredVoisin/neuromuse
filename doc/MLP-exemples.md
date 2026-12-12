@@ -65,6 +65,9 @@ This creates a multi-layer perceptron with:
   the opposite way (with relu hidden layers and a logistic output, the two effects cancel for one hidden
   layer). With the default initial weights (±0.5), a steeper `logistic` (slope 0.25) learns much faster
   than slope 1.
+- **`biais`**: biases of the hidden cells. `nil` by default (no biases, as since 1999); `(setf (biais net)
+  t)` gives each hidden cell a bias, starting at zero and learnt like a weight. They are kept apart from
+  `net`, one list per hidden layer, so the weight matrices keep their shape. The output layer has no bias.
 
 ### Train the Network
 
