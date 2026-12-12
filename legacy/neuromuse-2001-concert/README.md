@@ -15,7 +15,37 @@ Cette version de neuromuse est celle qui a été utilisée pour
 7 juin 2001 à l'Ircam (Espace de projection, Paris), dans le cadre du
 festival Agora.
 
-Rôle de neuromuse dans l'œuvre : [à compléter]
+Rôle de neuromuse dans l'œuvre : deux réseaux de neurones, sur un
+PowerBook G3, reliés en MIDI (MidiShare) à l'ordinateur d'analyse de la
+danse et aux synthétiseurs.
+
+- **`ecarl180`, une mémoire auto-associative de 180 cellules**, écoutait
+  la danse. LabanOnLisp envoyait, pour chaque moment de danse, les
+  mesures de la notation de Laban (angle, vitesse, durée, amplitude,
+  écart, appui) ; `get-moment` (`getmidi.lisp`) en faisait un vecteur de
+  180 valeurs (10 instants × 18 dimensions). Le réseau, entraîné avant le
+  concert sur des *situations* de la chorégraphie de Myriam Gourfink,
+  n'était que joué pendant la pièce : la distance entre chaque moment et
+  sa reconstruction (`*distances*`) disait à quel point la danse
+  s'écartait des situations apprises. Voir
+  [doc/auto-assoc-exemples.md](../../doc/auto-assoc-exemples.md),
+  section 4.
+- **`sin1C`, un MLP récurrent** (classe `MLPJ` : 4 entrées, couches
+  cachées de 10, 10, 8 et 8 cellules, 3 sorties ; la dernière couche
+  cachée réinjectée en entrée), menait le son. Ses entrées venaient de la
+  danse, plus la couche récurrente. À chaque pas, ses trois sorties
+  donnaient la fréquence, l'amplitude du signal audio (lue dans la table
+  des écarts de la danse, envoyée sur 74 contrôleurs) et la durée du pas
+  suivant, de 1 à 20 secondes ; la pièce s'arrêtait après 1200 secondes.
+  Dans les scripts du concert (`run-ecsin*.lisp`), le réseau est joué en
+  boucle sur ses sorties précédentes, et la danse agit par la table des
+  écarts et par une température (`*TEMP*`), un bruit ajouté à la mémoire
+  du réseau : dans `run-ecsin2.lisp`, ce bruit est réglé par les
+  distances d'`ecarl180`, sur un second réseau, `sin2C`.
+  `run-ecsinII.lisp` fait tourner 74 réseaux semblables, un par sinus ;
+  seul `sin1C` a été sauvegardé. Voir
+  [doc/MLP-exemples.md](../../doc/MLP-exemples.md), section 4, et
+  `examples/ecarlate-sin1c.lisp`, qui rejoue `sin1C` aujourd'hui.
 
 Fiche du concert :
 https://ressources.ircam.fr/fr/media/x218df0_lecarlate-myriam-gourfink-kasper-t-toeplit
