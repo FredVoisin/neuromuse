@@ -138,6 +138,14 @@ For a full walkthrough and more examples, see [EXAMPLES.md](doc/EXAMPLES.md).
 
 **December 2026** — A family of **associative memories** with a common parent class: the historical `auto-assoc` and `hopfield` (2001) and five new Hopfield variants (perceptron-rule with small-world sparse connectivity, sequence memory, modern dense memory whose recall is an attention layer, stochastic Boltzmann, continuous), all with tests ([doc](doc/memoires-associatives.md), in French). `rmlp` can reinject several hidden layers. Citable release on Zenodo (DOI above).
 
+**December 2026** — New architectures: **associative memories** with a common parent class (the historical `auto-assoc` and `hopfield` of 2001, plus five Hopfield variants: perceptron-rule with small-world sparse connectivity, sequence memory, modern dense memory whose recall is an attention layer, stochastic Boltzmann, continuous), all with tests, see ([doc](doc/memoires-associatives.md), in French).
+- **convolutional networks** (`cnn`: LeNet and neocognitron). The transformer is now served over UDP and OSC. New `agent` class (networks bundled with their settings, controllable over OSC) and an information-dynamics observer (Abdallah & Plumbley 2009).
+- **`make-mlp`, `make-rmlp`**: transfer functions as options (`:hidden-fun`, `:out-fun`, e.g. `(make-mlp net 3 1 8 8 :hidden-fun relu)`), `:slope`, and `:biais` (one bias per hidden cell, learned like a constant input). Without options, behavior is unchanged bit for bit.
+- **`learn`, `run-mlp`**: exact derivatives computed from the weighted sums and now taking `slope` into account (checked against finite differences). The logistic derivative no longer vanishes when the output rounds to 1.0. `run-mlp` now applies the slope to hidden layers too, and `out-slope` sets the output slope separately. Fixed: `learn` read the wrong layer from the third hidden layer on.
+- **`rmlp`**: feedback from the output (Jordan) or both (Elman + Jordan), with damping and teacher forcing; `run-mlp` right after `learn` replays the same step instead of advancing the memory twice; a saved `rmlp` now reloads.
+- **`maths.lisp`**: `softplus`; `logistic`, `sigmoide` and `boltzmann-distr` no longer overflow (including Boltzmann annealing at low temperature); `cosine` no longer collapses at small angles; entropy rate and predictive information rate recomputed from observed transitions and the stationary distribution.
+- `som`: optional STDP. `perceptron`: margin rule (`:calcraft`). MIDI file writing.
+
 **October 2026** — Major updates : architectures and methods (learn, etc) generalized and unified. New architectures. Matrix computation optimized. Neural nets explicitely as graphs, with export to .dot ([graphviz](https://graphviz.org/)) format. OpenSoundControl layer.
 
 **Sept 2026** — Perceptron added with demos, MLP demos, Ltk-based GUI looking like legacy versions.
