@@ -75,8 +75,8 @@ probabilités pour `:unite` et `:bipolaire`) :
 
 | Mesure | Définition | NIL pour |
 |---|---|---|
-| `:h-binaire` | entropie binaire moyenne, en bits par cellule : (1/n) Σ_j −p_j log₂ p_j − (1 − p_j) log₂ (1 − p_j). 0 quand toutes les cellules sont saturées à 0 ou 1, 1 quand toutes sont à 1/2 : à quel point les cellules sont indécises | `:reel`, `:distribution` |
-| `:h-repartition` | entropie de la répartition de l'activité sur les cellules, divisée par log n : q_j = p_j / Σ p (|a_j| pour `:reel`, la distribution elle-même pour `:distribution`), −Σ q_j log q_j / log n. 0 = toute l'activité sur une cellule, 1 = également répartie. Pour une tête d'attention : à quel point elle regarde large | moins de 2 cellules |
+| `:h-binaire` | entropie binaire moyenne, en bits par cellule : (1/n) Σ_j [−p_j log₂ p_j − (1 − p_j) log₂ (1 − p_j)]. 0 quand toutes les cellules sont saturées à 0 ou 1, 1 quand toutes sont à 1/2 : à quel point les cellules sont indécises | `:reel`, `:distribution` |
+| `:h-repartition` | entropie de la répartition de l'activité sur les cellules, divisée par log n : q_j = p_j / Σ_k p_k (avec \|a_j\| à la place de p_j pour `:reel`, et la distribution elle-même pour `:distribution`), puis (−Σ_j q_j log q_j) / log n. 0 = toute l'activité sur une cellule, 1 = également répartie. Pour une tête d'attention : à quel point elle regarde large | moins de 2 cellules |
 | `:activite` | moyenne des p_j (des a_j pour `:reel`) : la part de la couche qui est allumée | — |
 | `:saturation` | part des cellules avec p_j < 0,05 ou p_j > 0,95 | `:reel`, `:distribution` |
 
