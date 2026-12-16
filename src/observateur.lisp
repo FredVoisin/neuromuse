@@ -10,7 +10,7 @@
 ;;;; controle par OSC-CONTROL-SERVER, generique sur ANN
 ;;;; (/neuromuse/control/oubli 0.95, /neuromuse/control/clear).
 ;;;;
-;;;; Il enveloppe un OBSERVER (maths.lisp), le modele de Markov appris en
+;;;; Il enveloppe un OBSERVER (information.lisp), le modele de Markov appris en
 ;;;; ecoutant, sans le dupliquer. Ce qu'il ecoute vient :
 ;;;;   - de SOURCE, si c'est un reseau : son ETAT-SYMBOLIQUE (read-write.lisp),
 ;;;;     lu a chaque LEARN -- l'observateur suit alors ce reseau qui joue ;
@@ -40,7 +40,7 @@ grande TAILLE, prendre un ALPHA petit, ou la suite la plus reguliere restera un 
            :documentation "Un reseau a suivre (son ETAT-SYMBOLIQUE), ou NIL : INPUT.")
    (symboliser :initform 'symbole-par-defaut :initarg :symboliser :accessor symboliser
                :documentation "Fonction evenement -> symbole, quand SOURCE est NIL.")
-   (modele :initform nil :accessor modele :documentation "L'OBSERVER (maths.lisp).")
+   (modele :initform nil :accessor modele :documentation "L'OBSERVER (information.lisp).")
    (codes :initform (make-hash-table :test #'equal) :accessor codes)
    (symbole :initform nil :accessor symbole :documentation "Le dernier symbole ecoute."))
   (:documentation

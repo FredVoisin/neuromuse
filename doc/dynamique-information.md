@@ -1,6 +1,6 @@
 # Dynamique de l'information : surprise, incertitude, information prédictive
 
-*Décembre 2026. Code : `src/maths.lisp` (fonctions pures, la structure `observer`), `src/read-write.lisp`
+*Décembre 2026. Code : `src/information.lisp` (fonctions pures, la structure `observer` ; dans `src/maths.lisp` jusqu'au 16 décembre 2026), `src/read-write.lisp`
 (`etat-symbolique`), `src/observateur.lisp` (l'agent `observateur`) ;
 tests : `tests/neuromuse.lisp` (sous-test « dynamique de l'information »).*
 
@@ -86,7 +86,7 @@ Les autres mesures s'y rattachent :
 - le **PIR** est une **différence de deux taux d'entropie**, H(P²) − H(P) : l'incertitude sur le symbole
   d'après-demain sachant celui d'hier, moins l'incertitude sur celui de demain sachant celui d'aujourd'hui.
 
-## Les fonctions (`src/maths.lisp`)
+## Les fonctions (`src/information.lisp`)
 
 Fonctions pures, qui ne lisent aucun slot de réseau ; elles reprennent `transition-matrix` (les comptes de
 transition), `multiply-two-matrices` (P²) et `inventaire-h` (coder une suite quelconque).
@@ -126,7 +126,7 @@ motif, puis redescend pendant que l'auditeur apprend.
 
 ## L'agent `observateur` (`src/observateur.lisp`)
 
-La structure `observer` (`maths.lisp`) est le modèle ; la classe **`observateur`**, sous-classe d'`ann`, en fait un
+La structure `observer` (`information.lisp`) est le modèle ; la classe **`observateur`**, sous-classe d'`ann`, en fait un
 **agent** : il a un nom, `input`/`output`, `learn` (écouter un événement), `epoch`, `history`, `clear`, et les threads
 et serveurs des réseaux. `output` contient les mesures du dernier événement, (surprise incertitude
 info-prédictive), et `history` toutes les précédentes, la plus récente en tête.

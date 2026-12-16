@@ -13,6 +13,7 @@
 		 (:file	"neuromuse-main")
 		 (:file "utils")
 		 (:file "maths")
+		 (:file "information")
 		 (:file	"mlp")
 		 (:file "perceptron")
 		 (:file "hopfield")

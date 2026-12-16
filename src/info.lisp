@@ -15,108 +15,15 @@
 ;;;; Les mesures ne font que lire l'etat du reseau (aucun tirage au hasard) : avec ou
 ;;;; sans elles, apprentissage et jeu sont identiques au bit pres. Un LEARN compte pour
 ;;;; un seul pas : les RUN-* qu'il appelle lui-meme ne sont pas enregistres a part.
+;;;;
+;;;; Les mesures elles-memes (DOMAINE-FONCTION, *MESURES-INFO*, DEFINIR-MESURE-INFO,
+;;;; :H-BINAIRE...) sont des fonctions pures, dans information.lisp ; ce fichier-ci
+;;;; dit quelles couches mesurer pour chaque classe, et quand.
 
 (in-package :neuromuse)
 
 ;;; ------------------------------------------------------------------
-;;; 1. Le domaine d'une couche, d'apres sa fonction de transfert
-;;;
-;;; :unite       valeurs dans [0, 1] (logistic, binary, boltzmann) : lues comme des
-;;;              probabilites d'etre allumee ;
-;;; :bipolaire   valeurs dans [-1, 1] (sigmoide, sign, tanh), ramenees a [0, 1] par
-;;;              (x + 1)/2 ;
-;;; :distribution  une distribution de probabilite (poids d'attention) ;
-;;; :reel        le reste (relu, softplus, linear...) : ni entropie binaire ni
-;;;              saturation.
-
-(defun domaine-fonction (f)
-  "Le domaine des valeurs que rend la fonction de transfert F (fonction ou symbole)."
-  (let ((fn (cond ((functionp f) f)
-                  ((and f (symbolp f) (fboundp f)) (fdefinition f)))))
-    (cond ((null fn) :reel)
-          ((member fn (list #'logistic #'binary #'boltzmann)) :unite)
-          ((member fn (list #'sigmoide #'sign #'tanh)) :bipolaire)
-          (t :reel))))
-
-(defun probabilites-couche (domaine valeurs)
-  "Les VALEURS lues comme probabilites d'etre allumee, dans [0, 1], ou NIL si le
-DOMAINE ne s'y prete pas."
-  (flet ((borner (x) (min 1.0 (max 0.0 (float x 1.0)))))
-    (case domaine
-      (:unite (mapcar #'borner valeurs))
-      (:bipolaire (mapcar #'(lambda (x) (borner (/ (+ x 1) 2))) valeurs))
-      (t nil))))
-
-;;; ------------------------------------------------------------------
-;;; 2. Les mesures : (nom . fonction), la fonction appelee (DOMAINE VALEURS) sur une
-;;; couche, et rendant un nombre ou NIL
-
-(defparameter *mesures-info* '()
-  "Les mesures connues, (NOM . FONCTION) dans l'ordre de leur definition ;
-FONCTION est appelee (DOMAINE VALEURS) pour chaque couche (voir COUCHES-INFO)
-et rend un nombre, ou NIL si la mesure n'a pas de sens pour cette couche.
-Ajouter une mesure : DEFINIR-MESURE-INFO.")
-
-(defun definir-mesure-info (nom fonction)
-  "Declare (ou remplace) la mesure NOM (un mot-cle) : FONCTION, de (DOMAINE
-VALEURS), rend un nombre ou NIL. Rend NOM."
-  (let ((e (assoc nom *mesures-info*)))
-    (if e
-        (setf (cdr e) fonction)
-        (setf *mesures-info* (append *mesures-info* (list (cons nom fonction))))))
-  nom)
-
-(defun entropie-binaire (p)
-  "Entropie, en bits, d'une cellule allumee avec la probabilite P."
-  (if (< 0.0 p 1.0)
-      (/ (- (+ (* p (log p)) (* (- 1 p) (log (- 1 p))))) (log 2.0))
-      0.0))
-
-(defun moyenne-info (valeurs)
-  (when valeurs (/ (reduce #'+ valeurs) (float (length valeurs)))))
-
-(definir-mesure-info
- :h-binaire
- (lambda (domaine valeurs)
-   "Entropie binaire moyenne des cellules, en bits par cellule : 0 quand toutes sont
-saturees (a 0 ou 1), 1 quand toutes sont a 1/2. NIL pour une couche :REEL ou une
-distribution."
-   (let ((p (probabilites-couche domaine valeurs)))
-     (when p (moyenne-info (mapcar #'entropie-binaire p))))))
-
-(definir-mesure-info
- :h-repartition
- (lambda (domaine valeurs)
-   "Entropie de la repartition de l'activite sur les cellules, divisee par log n :
-0 = toute l'activite sur une cellule, 1 = egalement repartie. Sur les
-probabilites pour :UNITE et :BIPOLAIRE, sur les valeurs absolues pour :REEL,
-sur la distribution elle-meme pour :DISTRIBUTION. NIL sous deux cellules."
-   (let ((q (case domaine
-              (:distribution (mapcar #'(lambda (x) (max 0.0 (float x 1.0))) valeurs))
-              ((:unite :bipolaire) (probabilites-couche domaine valeurs))
-              (t (mapcar #'(lambda (x) (abs (float x 1.0))) valeurs))))
-         (n (length valeurs)))
-     (when (>= n 2)
-       (let ((h (/ (entropie (normaliser-comptes q)) (log (float n)))))
-         (if (zerop h) 0.0 h))))))     ; pas de -0.0
-
-(definir-mesure-info
- :activite
- (lambda (domaine valeurs)
-   "Moyenne des activations (des probabilites pour :UNITE et :BIPOLAIRE)."
-   (moyenne-info (or (probabilites-couche domaine valeurs)
-                     (mapcar #'(lambda (x) (float x 1.0)) valeurs)))))
-
-(definir-mesure-info
- :saturation
- (lambda (domaine valeurs)
-   "Part des cellules a moins de 0,05 de 0 ou de 1. NIL pour une couche :REEL ou une
-distribution."
-   (let ((p (probabilites-couche domaine valeurs)))
-     (when p (/ (count-if #'(lambda (x) (or (< x 0.05) (> x 0.95))) p) (float (length p)))))))
-
-;;; ------------------------------------------------------------------
-;;; 3. Les couches de chaque classe : (NOM DOMAINE VALEURS), VALEURS une liste de
+;;; 1. Les couches de chaque classe : (NOM DOMAINE VALEURS), VALEURS une liste de
 ;;; nombres. Seulement ce que le reseau garde deja de son dernier pas : rien n'est
 ;;; recalcule.
 
@@ -212,7 +119,7 @@ de TEMP-SOM / TEMP-ROSOM."
     (when c (list (list "contexte" :reel c)))))
 
 ;;; ------------------------------------------------------------------
-;;; 4. L'enregistrement
+;;; 2. L'enregistrement
 
 (defun mesures-info-actives (ann)
   (let ((m (info-mesures ann)))
@@ -253,7 +160,7 @@ elle est notee sous :erreur. Rend ANN."
   (unless valeur (setf (info self) nil)))
 
 ;;; ------------------------------------------------------------------
-;;; 5. Les moments : une methode :AROUND par fonction de pas. Un pas qui en appelle
+;;; 3. Les moments : une methode :AROUND par fonction de pas. Un pas qui en appelle
 ;;; un autre sur le meme reseau (LEARN qui appelle RUN-MLP, FIND-WINNER,
 ;;; BACKPROPAGATE ; RAPPELER qui itere RUN-HOPFIELD) ne compte qu'une fois : le
 ;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas.
@@ -288,7 +195,7 @@ elle est notee sous :erreur. Rend ANN."
 (moment-info find-winner :run som &rest args)
 
 ;;; ------------------------------------------------------------------
-;;; 6. Lecture
+;;; 4. Lecture
 
 (defun derniere-info (ann &optional mesure)
   "Le dernier enregistrement de ANN, ou seulement la valeur de MESURE (une liste,

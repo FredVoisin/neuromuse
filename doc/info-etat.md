@@ -1,6 +1,6 @@
 # Mesurer l'état d'un réseau à chaque pas : `info`
 
-*Décembre 2026. Code : `src/info.lisp` ; slots `info`, `info-mesures`, `info-max` de la classe `ann`
+*Décembre 2026. Code : `src/info.lisp` (les couches de chaque classe, les moments, la lecture) et `src/information.lisp` (les mesures, fonctions pures) ; slots `info`, `info-mesures`, `info-max` de la classe `ann`
 (`src/neuromuse-main.lisp`) ; tests : `tests/neuromuse.lisp` (sous-test « info »).*
 
 Un réseau qui joue ou qui apprend peut décrire son propre état à chaque pas : à quel point ses couches cachées sont

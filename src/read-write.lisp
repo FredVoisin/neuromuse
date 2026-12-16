@@ -634,7 +634,7 @@ liste de formes Lisp, dans l'ordre d'ecriture (la plus ancienne en tete)."
 
 ;;; ------------------------------------------------------------------
 ;;; ETAT-SYMBOLIQUE : la dynamique de l'information
-;;; (maths.lisp, Abdallah & Plumbley 2009) d'un reseau qui joue
+;;; (information.lisp, Abdallah & Plumbley 2009) d'un reseau qui joue
 ;;;
 ;;; Pour mesurer la surprise, l'incertitude et l'information predictive d'un
 ;;; reseau au fil du temps, on le resume a chaque pas par un SYMBOLE, son etat

@@ -31,7 +31,8 @@ Load the system via ASDF from an SBCL REPL started in this directory (or with th
 `neuromuse.asd` defines the `neuromuse` system, depends on `:sb-bsd-sockets`, and loads `src/` files in
 this order: `neuromuse` (package definition), `neuromuse-main` (core classes/generics), `misc` (generic
 Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra, SOM topology math —
-depends on `make-listarray` from `misc`, hence loading after it), `mlp`, `perceptron`, `hopfield`,
+depends on `make-listarray` from `misc`, hence loading after it), `information` (pure information theory:
+information dynamics and per-layer state measures, see below), `mlp`, `perceptron`, `hopfield`,
 `auto-assoc`, `som`, `rosom`, `rsom`, `read-write`, `udp` (the actual `.asd` also has
 `utils`, `transformer`, `cnn`, `midi`, `observateur`, `agent`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
@@ -280,7 +281,9 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   (one value per layer) ...)`; a step that calls another step on the same net counts once (`*info-pas-en-cours*`).
   Measures (`definir-mesure-info`): `:h-binaire`, `:h-repartition`, `:activite`, `:saturation`, on layers given by the
   generic `couches-info` as `(nom domaine valeurs)`, domain from the transfer function (`domaine-fonction`: `:unite`,
-  `:bipolaire`, `:distribution`, `:reel`). For this, `mlp`/`rmlp` keep their hidden activations in the new slot
+  `:bipolaire`, `:distribution`, `:reel`). The measures themselves (`domaine-fonction`, `probabilites-couche`,
+  `*mesures-info*`, `definir-mesure-info`, `entropie-binaire`) are pure functions in `src/information.lisp`;
+  `info.lisp` keeps the per-class layers, the moments and the readers. For this, `mlp`/`rmlp` keep their hidden activations in the new slot
   `couches-cachees` (set by `run-mlp` and `learn`) and the transformer its FFN hidden layer at the last position (same
   slot name, set by `transformer-forward`); neither slot has an initarg. The transformer's and cnn's `save`, which
   wrote every slot, now skip slots without initarg (as the mlp's does). Read-only: learning and play are bit for bit
@@ -547,7 +550,8 @@ reaches it; it exports its own entry points from its `defpackage`.)
   ...)` yourself (see `examples/mlp-test.lisp` or the `tests/neuromuse.lisp` MLP subtest).
 - SOM topology/neighborhood helpers: `2d`/`d2`, `3d`/`d3` (index <-> spatial coordinate conversion),
   `voisins` (neighborhood lookup), `gaussian-hat` (Mexican-hat-style learning rate falloff).
-- Information dynamics (Abdallah & Plumbley 2009, Dec. 2026; doc/dynamique-information.md): `normaliser-comptes`,
+- Information dynamics (Abdallah & Plumbley 2009, Dec. 2026; doc/dynamique-information.md; moved on Dec. 16, 2026
+  from `maths.lisp` to `src/information.lisp`, loaded right after it, pure as well): `normaliser-comptes`,
   `entropie` (nats), `probabilites-transition` (on `transition-matrix` counts), `distribution-stationnaire`,
   `taux-entropie`, `taux-information-predictive` (PIR = H(P^2) - H(P), via `multiply-two-matrices`, both terms
   weighted by P's stationary distribution, computed on the lazy chain (P+I)/2 so it converges for periodic P),
