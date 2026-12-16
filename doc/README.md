@@ -24,6 +24,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 | [MLP-exemples.md](MLP-exemples.md) | Training multi-layer perceptrons, and the recurrent MLP of *L'Écarlate* (2001) replayed | EN | 2026-09-27 | 2026-12-12 |
 | [rmlp-elman-vs-jordan.md](rmlp-elman-vs-jordan.md) | Elman, Jordan or both in `rmlp`: how to tell them apart, and what each remembers (delayed copy, cycle replay) | EN | 2026-07-20 | 2026-12-12 |
 | [mlp-recurrents.md](mlp-recurrents.md) | *Les réseaux de neuromuse et les MLP récurrents* : the up-to-date inventory of every network class, how the Elman `rmlp` works step by step, and its Jordan and Elman + Jordan variants (context decay, teacher forcing), and why they are variants of `rmlp` rather than a single MLP class | FR | 2026-12-12 | 2026-12-16 |
+| [esn.md](esn.md) | *Le réseau à états d'écho* : the `esn` class (Jaeger 2001-2002), a fixed random reservoir of which only the readout is learnt, by ridge regression, without backpropagation through time; usage and a measured example (two superimposed sine waves) | FR | 2026-12-17 | 2026-12-17 |
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |
 | [som-distances.md](som-distances.md) | SOM distances, neighbourhood and grid topologies: the October 2026 changes | FR | 2026-10-05 | 2026-10-20 |
 | [auto-assoc-exemples.md](auto-assoc-exemples.md) | Auto-associative memory, and its use on stage in 2001 (*L'Écarlate*) | EN | 2026-10-01 | 2026-10-01 |
