@@ -23,6 +23,7 @@
 		 (:file "rsom")
 		 (:file "transformer")
 		 (:file "cnn")
+		 (:file "esn")
 		 (:file "midi")
 		 (:file "read-write")
 		 (:file "agent")
