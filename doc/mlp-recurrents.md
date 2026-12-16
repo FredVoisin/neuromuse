@@ -276,10 +276,50 @@ variante vaut mieux sur des données réelles. Pour un réseau qui doit **jouer 
 trame suivante, puis la prendre comme entrée), le forçage est ce qui permet à Jordan d'apprendre la séquence ;
 pour un réseau qui doit **réagir** à une entrée qui change, la mémoire des entrées d'Elman est la plus utile.
 
+## 5. Ajouter de la mémoire : plus de cellules ou plus de couches ?
+
+*Question posée par Fred le 16 décembre 2026, devant un `rmlp` Elman + Jordan qui jouait seul une pièce apprise et
+dont le contexte oubliait en deux pas environ.*
+
+Ni l'un ni l'autre, d'abord : le manque de mémoire du `rmlp` vient surtout de sa façon d'apprendre, pas de sa taille.
+
+**Pourquoi.** Le `rmlp` apprend par rétropropagation sur un seul pas, sans rétropropagation dans le temps (BPTT ;
+voir la section 2). Le contexte, c'est-à-dire la couche cachée et la sortie du pas précédent, y est traité comme une
+entrée de plus. Le gradient ne dit jamais au réseau de garder une information pour plus tard : une trace d'un pas
+plus ancien ne survit que si elle se trouve servir à prédire le pas suivant.
+
+- **Plus de cellules** donne plus de place pour garder le passé, mais aucune raison de le garder. L'effet est possible
+  mais incertain : il n'a pas été mesuré.
+- **Plus de couches cachées** rend la transformation de chaque pas plus riche, pas la mémoire plus longue. On peut
+  renvoyer plusieurs couches dans le contexte (`recurrent-layer '(0 1 :sortie)`), mais elles viennent toutes du pas
+  précédent : l'horizon ne change pas.
+
+**Ce qui allonge vraiment la mémoire**, du plus simple au plus lourd :
+
+1. **Le contexte amorti**, le slot `amortissement` μ (section 3) : c ← μ·c + (1 − μ)·a. C'est une trace explicite des
+   pas passés, qui s'efface en environ 1/(1 − μ) pas : μ = 0,7 garde environ 3 pas. Il n'y a rien à coder, seulement
+   un réglage. Avec une couche cachée saturée, la moyenne des codes binaires récents fait une trace lisible. Le
+   revers : les pas récents se mélangent.
+2. **Une fenêtre explicite en entrée** : donner en entrée les k pas précédents, et pas seulement le pas courant. C'est
+   le moyen le plus sûr de séparer deux situations dont l'entrée courante est la même mais la suite différente, si k
+   suffit. Le coût : la taille de l'entrée est multipliée par k + 1.
+3. **La rétropropagation dans le temps** (Werbos 1990), à ajouter au `rmlp` : le réseau apprendrait lui-même ce qu'il
+   faut garder. C'est la vraie correction, mais c'est un vrai chantier dans `mlp.lisp`. Pas fait.
+4. **Une autre architecture de neuromuse dont la mémoire est une fenêtre** : le `transformer` (`window`, attention sur
+   toute la fenêtre) ou un `lenet` causal, dont le champ récepteur fixe l'horizon.
+
+**Combien de mémoire faut-il ?** Cela se mesure sans rien apprendre, directement sur la séquence à apprendre. Pour
+chaque pas, on cherche le nombre minimal de pas précédents qui rend la suite unique, c'est-à-dire l'ordre de Markov
+nécessaire à cet endroit. Si toutes les ambiguïtés se lèvent avec 3 ou 4 pas, on sait quelle fenêtre ou quel μ viser.
+S'il en faut beaucoup plus, aucune de ces solutions simples ne suffira, et il faudra une mémoire d'une autre forme,
+par exemple une structure (gestes, sections) donnée en entrée ou prédite.
+
 ## Références
 
 - Elman, J. L. (1990). Finding structure in time. *Cognitive Science*, 14(2), 179-211.
 - Jordan, M. I. (1986). *Serial order: a parallel distributed processing approach*. Rapport ICS 8604, Institute for
   Cognitive Science, University of California, San Diego.
+- Werbos, P. J. (1990). Backpropagation through time: what it does and how to do it. *Proceedings of the IEEE*,
+  78(10), 1550-1560.
 - Williams, R. J. et Zipser, D. (1989). A learning algorithm for continually running fully recurrent neural networks.
   *Neural Computation*, 1(2), 270-280.
