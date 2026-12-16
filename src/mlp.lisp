@@ -12,6 +12,10 @@
 	 :reader name
 	 :accessor name
 	 :type symbol)
+   (couches-cachees :initform nil :accessor couches-cachees :type list
+                    :documentation "Les activations des couches cachees au dernier pas (RUN-MLP ou
+LEARN), la premiere couche en tete ; lues par COUCHES-INFO (info.lisp). Sans
+initarg : SAVE ne l'ecrit pas.")
    (in-size :initform 2
 	    :initarg :in-size
 	    :reader in-size
@@ -304,7 +308,8 @@ l'appelant)."
 							      (car hidden-signal-error))
 				       :sommes (nth up hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)))
-    (setf hidden-answer-cell (reverse hidden-answer-cell))
+    (setf hidden-answer-cell (reverse hidden-answer-cell)
+          (couches-cachees mlp) hidden-answer-cell)
     (dotimes (down (length hidden-signal-error))  ;;3- update = top->down
       (if (zerop down)
 	  (setf (car (net mlp)) (update-hidden-weights (car net) input
@@ -349,6 +354,7 @@ l'appelant)."
 		    :slope (pente-sortie mlp)
 		    :temp (temp mlp)
 		    :thresh 0))
+     (setf (couches-cachees mlp) (reverse hidden-answer-cell))
      (values (output mlp))))
 
 (defmethod activation ((ann mlp) &key (neuron nil))
@@ -570,7 +576,8 @@ AMORTISSEMENT, FORCAGE et BRUIT-FORCAGE se reglent ensuite par SETF."
 							      (car hidden-signal-error))
 				       :sommes (nth up hidden-sums) :thresh thresh :slope slope)
 		hidden-signal-error)))
-    (setf hidden-answer-cell (reverse hidden-answer-cell))
+    (setf hidden-answer-cell (reverse hidden-answer-cell)
+          (couches-cachees mlp) hidden-answer-cell)
     (dotimes (down (length hidden-signal-error))  ;;3- update = top->down
       (if (zerop down)
 	  (setf (car (net mlp)) (update-hidden-weights (car net) input
@@ -639,6 +646,7 @@ remplacait entree et contexte)."
 		    :slope (pente-sortie mlp)
 		    :temp (temp mlp)
 		    :thresh 0))
+     (setf (couches-cachees mlp) (reverse hidden-answer-cell))
      (if rejouer
          (setf (meme-pas mlp) nil)
          (let ((nouveau (rmlp-nouveau-contexte mlp (apply #'append (reverse memoire)) (output mlp))))

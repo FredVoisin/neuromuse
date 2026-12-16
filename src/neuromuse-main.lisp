@@ -188,6 +188,17 @@ dimensions distincts.)"
     :initform '() :initarg :attention :accessor attention)
    (properties
     :initform 'nil :initarg :properties :accessor properties :type list)
+   ;; Mesures de l'etat du reseau a chaque pas (info.lisp, doc/info-etat.md).
+   ;; INFO-MESURES : NIL (defaut), rien n'est calcule et INFO reste NIL ; T,
+   ;; toutes les mesures de *MESURES-INFO* ; ou une liste de leurs noms. INFO :
+   ;; les enregistrements, le plus recent en tete, au plus INFO-MAX (NIL = sans
+   ;; limite). INFO n'a pas d'initarg : SAVE ne l'ecrit pas.
+   (info
+    :initform nil :accessor info :type list)
+   (info-mesures
+    :initform nil :initarg :info-mesures :accessor info-mesures)
+   (info-max
+    :initform 1 :initarg :info-max :accessor info-max)
    (verbose
     :initform '() :initarg :verbose :accessor verbose)))
 

@@ -26,6 +26,7 @@
 		 (:file "read-write")
 		 (:file "observateur")
 		 (:file "agent")
+		 (:file "info")
 		 (:file "osc")
 		 (:file "udp"))))
   :description "Neural nets for experiments in music prod by Fred Voisin, since 1999."

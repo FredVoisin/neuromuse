@@ -33,7 +33,7 @@ this order: `neuromuse` (package definition), `neuromuse-main` (core classes/gen
 Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra, SOM topology math —
 depends on `make-listarray` from `misc`, hence loading after it), `mlp`, `perceptron`, `hopfield`,
 `auto-assoc`, `som`, `rosom`, `rsom`, `read-write`, `udp` (the actual `.asd` also has
-`utils`, `transformer`, `midi`, `observateur`, `agent`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
+`utils`, `transformer`, `cnn`, `midi`, `observateur`, `agent`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
 (numerical/matrix code vs. generic utilities), with the duplicate `make-new-symbol` definition (also in
@@ -271,6 +271,21 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   accent- and case-insensitive (`symbole-osc`, `nom-sans-accents`: "état-réseaux" -> `ETAT-RESEAUX`), and OSC
   strings are UTF-8 under SBCL (as Pd sends them). `examples/pd/neuromuseOSC-CTL.pd` is the control panel
   (settings, play controls, `état` queries, replies on 9013).
+- State measures (`src/info.lisp`, Dec. 16, 2026; doc/info-etat.md): slots `info` (records, newest first, no initarg
+  so `save` skips it), `info-mesures` (NIL = nothing computed; T or a list of names from `*mesures-info*`; an unknown
+  name is refused; setting it to NIL empties `info`) and `info-max` (records kept, 1 by default, NIL = unbounded) on
+  `ann`. `:around` methods (macro `moment-info`) on `learn`, `backpropagate` (transformer, lenet) -> `:learn`, and
+  `run-mlp`, `run-perceptron`, `run-auto-assoc`, `run-hopfield`, `rappeler`, `run-transformer`, `run-lenet`,
+  `run-neocognitron`, `find-winner` (som) -> `:run` push a plist `(:moment :epoque :temps :couches names <mesure>
+  (one value per layer) ...)`; a step that calls another step on the same net counts once (`*info-pas-en-cours*`).
+  Measures (`definir-mesure-info`): `:h-binaire`, `:h-repartition`, `:activite`, `:saturation`, on layers given by the
+  generic `couches-info` as `(nom domaine valeurs)`, domain from the transfer function (`domaine-fonction`: `:unite`,
+  `:bipolaire`, `:distribution`, `:reel`). For this, `mlp`/`rmlp` keep their hidden activations in the new slot
+  `couches-cachees` (set by `run-mlp` and `learn`) and the transformer its FFN hidden layer at the last position (same
+  slot name, set by `transformer-forward`); neither slot has an initarg. The transformer's and cnn's `save`, which
+  wrote every slot, now skip slots without initarg (as the mlp's does). Read-only: learning and play are bit for bit
+  identical with or without measures (tested). `agent` has `info-mesures`, propagated (rule `t`); `info-reseaux`,
+  `derniere-info`, `serie-info` read records. Not done: mutual information (needs a window of steps), OSC sending.
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the

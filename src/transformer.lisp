@@ -76,6 +76,9 @@
    (goal :initform '() :initarg :goal :accessor goal :type list)
    (outputs :initform '() :initarg :outputs :accessor outputs :type list)
    (attention-map :initform '() :initarg :attention-map :accessor attention-map :type list)
+   (couches-cachees :initform '() :accessor couches-cachees :type list
+                    :documentation "La couche cachée du FFN de chaque bloc, à la dernière position, au
+dernier passage ; lue par COUCHES-INFO (info.lisp).")
    (learn-fact :initform 0.05 :initarg :learn-fact :accessor learn-fact :type float)
    (threshold :initform .001 :initarg :threshold :accessor threshold :type float)
    (stop :initform 1000 :initarg :stop :accessor stop :type integer))
@@ -192,6 +195,7 @@ rétropropagation."
                     collect (add-two-vectors (matrix-vector w-in in)
                                          (positional-encoding pos d))))
            (block-caches '())
+           (cachees '())
            (attention '()))
       (assert (<= n (window self)) ()
               "~S : séquence de ~D trames, fenêtre de ~D." self n (window self))
@@ -234,6 +238,7 @@ rétropropagation."
                   hb (mapcar #'with-bias h)
                   x (mapcar #'(lambda (xt hbt) (add-two-vectors xt (matrix-vector w2 hbt))) x hb))
             (push a attention)
+            (push (car (last h)) cachees)
             (push (list :u u :xhat1 xhat1 :isig1 isig1 :q q :k k :v v :a a :z z
                         :u2b u2b :xhat2 xhat2 :isig2 isig2 :hs hs :h h :hb hb)
                   block-caches))))
@@ -246,7 +251,8 @@ rétropropagation."
               ufb (mapcar #'with-bias uf)
               ys (mapcar #'(lambda (ub) (matrix-vector w-out ub)) ufb)
               y (mapcar #'(lambda (s) (funcall (out-fun self) s)) ys))
-        (setf (attention-map self) (nreverse attention))
+        (setf (attention-map self) (nreverse attention)
+              (couches-cachees self) (nreverse cachees))
         (values y
                 (list :inputs inputs :blocks (nreverse block-caches)
                       :xhatf xhatf :isigf isigf :ufb ufb :ys ys))))))
@@ -523,7 +529,10 @@ N fois (fenêtre glissante de WINDOW trames). Renvoie les N trames générées."
   "Comme save pour mlp, mais écrit les fonctions sous la forme #'nom et les
 symboles quotés, pour que le fichier se relise tel quel."
   (when (not path) (setf path (format nil "~(~A~).lisp" (name self))))
-  (let ((slots (structure-slot-names (type-of self))))
+  ;; seulement les slots qui ont un initarg (INFO, COUCHES-CACHEES n'en ont pas :
+  ;; MAKE-INSTANCE refuserait de les relire)
+  (let ((slots (remove-if-not #'(lambda (s) (slot-avec-initarg-p (list (type-of self) s)))
+                              (structure-slot-names (type-of self)))))
     (with-open-file (stream path
                             :direction :output
                             :if-exists :supersede

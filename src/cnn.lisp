@@ -459,7 +459,9 @@ dernier passage, OUTPUTS, PREVIOUS et les démons ne sont pas écrits."
     (format stream "(in-package :neuromuse)")
     (format stream "~&(make-instance '~(~S~)" (type-of self))
     (loop for s in (structure-slot-names (type-of self))
-          unless (member s '(cartes outputs previous daemons))
+          unless (or (member s '(cartes outputs previous daemons))
+                     ;; INFO n'a pas d'initarg : MAKE-INSTANCE refuserait de le relire
+                     (not (slot-avec-initarg-p (list (type-of self) s))))
             do (let ((v (if (eq s 'couches) (couches-lisibles (slot-value self s)) (slot-value self s))))
                  (cond ((functionp v) (format stream " :~A #'~S~&" s (function-designator v)))
                        ((or (listp v) (symbolp v)) (format stream " :~A '~S~&" s v))

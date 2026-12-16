@@ -35,7 +35,8 @@
 ;;; 1. La classe
 
 (defparameter *propagation-defaut*
-  '((temp . t) (net-temp . t) (verbose . t) (superdaemon . :arret) (learn-fact . nil))
+  '((temp . t) (net-temp . t) (verbose . t) (superdaemon . :arret) (learn-fact . nil)
+    (info-mesures . t))
   "Regles de propagation d'un AGENT neuf, une par reglage (SLOT . REGLE). REGLE :
  NIL         le reglage reste sur l'agent ;
  T           la meme valeur va a tous les reseaux ;
@@ -61,6 +62,8 @@ LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
    (daemons :initform '() :initarg :daemons :accessor daemons)
    (latence :initform nil :initarg :latence :accessor latence)
    (history :initform '() :initarg :history :accessor history)
+   ;; les mesures d'etat a calculer dans les reseaux (info.lisp) : descend a tous
+   (info-mesures :initform nil :initarg :info-mesures :accessor info-mesures)
    ;; propres a l'agent
    (reseaux :initarg :reseaux :initform '() :accessor reseaux
             :documentation "Les reseaux embarques : une liste de (CHEMIN . ANN).")
@@ -263,6 +266,7 @@ reseaux selon (REGLE-PROPAGATION agent 'SLOT), que le SETF vienne du REPL ou de 
 (propager-reglage verbose)
 (propager-reglage superdaemon)
 (propager-reglage latence)
+(propager-reglage info-mesures)
 
 (defun regler-reseaux (agent motif slot valeur)
   "SLOT := VALEUR sur les reseaux d'AGENT qui correspondent a MOTIF, sans passer
