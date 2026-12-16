@@ -3,31 +3,43 @@
 ;;;; chaque evenement, sa dynamique de l'information (Abdallah & Plumbley
 ;;;; 2009) : surprise, incertitude, information predictive.
 ;;;;
-;;;; Sous-classe d'ANN : il a donc un nom, INPUT/OUTPUT, LEARN (ecouter un
-;;;; evenement), EPOCH, VERBOSE, TRACE-ACTIVATION, et les threads de
-;;;; SUPERDAEMON/LATENCE/ATTENTION ; ses serveurs UDP et OSC sont dans udp.lisp
-;;;; et osc.lisp (un evenement par message, les mesures renvoyees), son
-;;;; controle par OSC-CONTROL-SERVER, generique sur ANN
-;;;; (/neuromuse/control/oubli 0.95, /neuromuse/control/clear).
+;;;; Un mode d'AGENT (agent.lisp), :OBSERVATEUR : (make-agent :mode
+;;;; :observateur ...) ou (make-instance 'observateur ...). Ce n'est pas un
+;;;; reseau (ni poids ni couches : il compte des transitions), mais il a les
+;;;; accesseurs d'un ANN dont il a besoin, par AGENT -- un nom, INPUT/OUTPUT,
+;;;; HISTORY, VERBOSE, SUPERDAEMON, LATENCE --, plus EPOCH et LEARN (ecouter un
+;;;; evenement) ; ses serveurs UDP et OSC sont dans udp.lisp et osc.lisp (un
+;;;; evenement par message, les mesures renvoyees), son controle par
+;;;; OSC-CONTROL-SERVER (/neuromuse/control/oubli 0.95, /neuromuse/control/clear).
 ;;;;
 ;;;; Il enveloppe un OBSERVER (information.lisp), le modele de Markov appris en
-;;;; ecoutant, sans le dupliquer. Ce qu'il ecoute vient :
-;;;;   - de SOURCE, si c'est un reseau : son ETAT-SYMBOLIQUE (read-write.lisp),
-;;;;     lu a chaque LEARN -- l'observateur suit alors ce reseau qui joue ;
-;;;;   - sinon de (INPUT SELF), un evenement (un nombre, une liste ou un
-;;;;     vecteur de nombres, une trame...), ramene a un symbole par SYMBOLISER :
-;;;;     une fonction de l'evenement ; par defaut SYMBOLE-PAR-DEFAUT (le nombre
-;;;;     arrondi, ou l'indice du plus grand pour une trame), ou par exemple
-;;;;     (lambda (trame) (etat-symbolique (progn (setf (input som) trame)
-;;;;     (find-winner som) som))) pour quantifier des trames par une SOM.
+;;;; ecoutant, sans le dupliquer. Ce qu'il ecoute : SOURCE, si elle n'est pas
+;;;; NIL (un reseau, qu'il suit alors pendant qu'il joue), sinon (INPUT SELF)
+;;;; (un nombre, une liste ou un vecteur de nombres, une trame...). L'evenement
+;;;; est ramene a un symbole par FONCTION-SYMBOLE, ou, si elle vaut NIL (par
+;;;; defaut), par le generique SYMBOLISER (information.lisp) : le nombre
+;;;; arrondi, l'indice du plus grand pour une trame, l'ETAT-SYMBOLIQUE d'un
+;;;; reseau. P. ex., pour quantifier des trames par une SOM :
+;;;;   :fonction-symbole (lambda (trame) (etat-symbolique (progn (setf (input som) trame)
+;;;;                                                         (find-winner som) som)))
+;;;; ou pour ecouter la couche cachee d'un mlp, son code binaire :
+;;;;   :fonction-symbole (lambda (r) (mapcar #'round (first (couches-cachees r))))
 ;;;; Les symboles, quelconques (comparables par EQUAL), sont numerotes dans
 ;;;; l'ordre d'apparition ; au-dela de TAILLE, ils sont confondus avec le
 ;;;; dernier.
+;;;;
+;;;; Seul, il ecoute ce qu'on lui donne (LEARN a chaque evenement). Porte par un
+;;;; reseau (son slot OBSERVATEURS, AJOUTER-OBSERVATEUR), il ecoute ce reseau a
+;;;; chacun de ses pas (info.lisp), et ses mesures s'ajoutent a (INFO reseau) :
+;;;; un reseau qui s'observe lui-meme. SOURCE n'est qu'une reference : un
+;;;; observateur n'embarque pas le reseau qu'il ecoute (RESEAUX reste vide, il ne
+;;;; lui propage rien).
 
 (in-package :neuromuse)
 
-(defclass observateur (ann)
-  ((name :initform 'observateur)
+(defclass observateur (agent)
+  ((epoch :initform 0 :initarg :epoch :accessor epoch
+          :documentation "Le nombre d'evenements ecoutes.")
    (taille :initform 64 :initarg :taille :accessor taille
            :documentation "Nombre maximal de symboles distincts.")
    (alpha :initform 1 :initarg :alpha :accessor alpha
@@ -37,9 +49,15 @@ grande TAILLE, prendre un ALPHA petit, ou la suite la plus reguliere restera un 
    (oubli :initform 1.0 :initarg :oubli :accessor oubli
           :documentation "Facteur d'oubli des comptes a chaque evenement (<= 1).")
    (source :initform nil :initarg :source :accessor source
-           :documentation "Un reseau a suivre (son ETAT-SYMBOLIQUE), ou NIL : INPUT.")
-   (symboliser :initform 'symbole-par-defaut :initarg :symboliser :accessor symboliser
-               :documentation "Fonction evenement -> symbole, quand SOURCE est NIL.")
+           :documentation "Ce qu'il ecoute (un reseau, le plus souvent), ou NIL : INPUT.")
+   (fonction-symbole :initform nil :initarg :fonction-symbole :accessor fonction-symbole
+                     :documentation "Fonction evenement -> symbole ; NIL : SYMBOLISER.")
+   (moments :initform t :initarg :moments :accessor moments
+            :documentation "Porte par un reseau : les pas ou il ecoute, T (tous) ou une liste
+parmi :RUN et :LEARN (voir info.lisp).")
+   (erreur :initform nil :accessor erreur
+           :documentation "Porte par un reseau : le message de la derniere erreur survenue en
+l'ecoutant, NIL si le dernier pas s'est bien passe.")
    (modele :initform nil :accessor modele :documentation "L'OBSERVER (information.lisp).")
    (codes :initform (make-hash-table :test #'equal) :accessor codes)
    (symbole :initform nil :accessor symbole :documentation "Le dernier symbole ecoute."))
@@ -47,8 +65,12 @@ grande TAILLE, prendre un ALPHA petit, ou la suite la plus reguliere restera un 
    "Un agent qui ecoute une suite d'evenements (ou un reseau, SOURCE) et
 mesure a chaque evenement sa surprise, son incertitude et son information
 predictive (Abdallah & Plumbley 2009). OUTPUT : la liste (surprise
-incertitude info-predictive) du dernier evenement, NIL au premier. Voir le
-commentaire en tete de observateur.lisp."))
+incertitude info-predictive) du dernier evenement, NIL au premier. Mode
+:OBSERVATEUR d'AGENT. Voir le commentaire en tete de observateur.lisp."))
+
+(definir-mode-agent :observateur 'observateur)
+
+(defmethod nom-par-defaut ((agent observateur)) 'observateur)
 
 (defmethod initialize-instance :after ((self observateur) &key)
   (unless (modele self)
@@ -57,7 +79,7 @@ commentaire en tete de observateur.lisp."))
 (defmethod print-object ((self observateur) stream)
   (format stream "<observateur ~S: ~D symbole~:P sur ~D~@[, suit ~A~]>"
           (string (name self)) (hash-table-count (codes self)) (taille self)
-          (and (source self) (name (source self))))
+          (let ((s (source self))) (and s (ignore-errors (name s)))))
   (values))
 
 ;; ALPHA et OUBLI reglables en cours de route (OSC) : ils s'appliquent aussi
@@ -68,17 +90,9 @@ commentaire en tete de observateur.lisp."))
 (defmethod (setf oubli) :after (valeur (self observateur))
   (when (modele self) (setf (observer-oubli (modele self)) valeur)))
 
-(defun symbole-par-defaut (evenement)
-  "Un evenement ramene a un symbole : un nombre, arrondi ; une liste ou un
-vecteur d'un seul nombre, ce nombre arrondi ; d'une trame plus longue,
-l'indice de sa plus grande valeur ; tout autre objet, lui-meme."
-  (cond ((numberp evenement) (round evenement))
-        ((and (typep evenement 'sequence) (= 1 (length evenement)))
-         (symbole-par-defaut (elt evenement 0)))
-        ((and (typep evenement 'sequence) (plusp (length evenement))
-              (every #'numberp evenement))
-         (indice-max evenement))
-        (t evenement)))
+;; observer un observateur : le symbole qu'il vient d'ecouter
+(defmethod symboliser ((evenement observateur))
+  (etat-symbolique evenement))
 
 (defmethod check-shape ((self observateur) &key input goal)
   "Un observateur n'a ni taille d'entree fixe ni but : rien a verifier."
@@ -86,13 +100,12 @@ l'indice de sa plus grande valeur ; tout autre objet, lui-meme."
   self)
 
 (defmethod learn ((self observateur))
-  "Ecoute un evenement -- l'ETAT-SYMBOLIQUE de SOURCE, ou (INPUT SELF) ramene
-a un symbole par SYMBOLISER -- et met dans OUTPUT ses mesures (surprise
-incertitude info-predictive), NIL au premier evenement ; les ajoute a
-HISTORY (le plus recent en tete). Renvoie SELF."
-  (let* ((s (if (source self)
-                (etat-symbolique (source self))
-                (funcall (symboliser self) (input self))))
+  "Ecoute un evenement -- SOURCE, ou (INPUT SELF) si SOURCE est NIL, ramene a
+un symbole par FONCTION-SYMBOLE ou SYMBOLISER -- et met dans OUTPUT ses
+mesures (surprise incertitude info-predictive), NIL au premier evenement ;
+les ajoute a HISTORY (le plus recent en tete). Renvoie SELF."
+  (let* ((s (funcall (or (fonction-symbole self) #'symboliser)
+                     (or (source self) (input self))))
          (codes (codes self))
          (code (or (gethash s codes)
                    (setf (gethash s codes)
@@ -116,6 +129,7 @@ HISTORY (le plus recent en tete). Renvoie SELF."
         (codes self) (make-hash-table :test #'equal)
         (symbole self) nil
         (output self) nil
+        (erreur self) nil
         (history self) '()
         (epoch self) 0)
   self)
@@ -126,9 +140,29 @@ HISTORY (le plus recent en tete). Renvoie SELF."
 
 (defmacro make-observateur (name &rest initargs)
   ;; comme make-MLP : l'expansion est du CODE qui construit l'instance
-  `(make-instance 'observateur :name ',name :creation-date (get-universal-time) ,@initargs))
+  `(make-instance 'observateur :name ',name ,@initargs))
+
+;;; Un reseau qui s'observe : ses observateurs ecoutent chacun de ses pas
+;;; (info.lisp), leurs mesures vont dans (INFO reseau).
+
+(defun ajouter-observateur (ann &rest initargs)
+  "Cree un OBSERVATEUR de ANN (SOURCE ANN, sauf :SOURCE dans INITARGS), nomme
+ANN/OBS, et l'ajoute aux OBSERVATEURS de ANN : il ecoutera ANN a chacun de ses
+pas (ou seulement :MOMENTS '(:run), '(:learn)). INITARGS : ceux d'OBSERVATEUR
+(:taille :alpha :oubli :fonction-symbole :moments...). Rend l'observateur."
+  (let ((o (apply #'make-instance 'observateur
+                  :name (format nil "~A/OBS" (name ann))
+                  (append initargs (list :source ann)))))
+    (setf (observateurs ann) (append (observateurs ann) (list o)))
+    o))
+
+(defun retirer-observateur (ann &optional observateur)
+  "Retire OBSERVATEUR (tous si NIL) des OBSERVATEURS de ANN. Rend ANN."
+  (setf (observateurs ann) (and observateur (remove observateur (observateurs ann))))
+  ann)
 
 ;;; exemple :
 ;(make-observateur obs :alpha .1 :oubli .98)
 ;(dolist (note '(60 62 64 60 62 64 60 62 64 67)) (setf (input obs) note) (learn obs) (print (output obs)))
 ;(make-observateur obs-som :source pinson-som)   ; puis (find-winner pinson-som) (learn obs-som) a chaque trame
+;(ajouter-observateur mon-rmlp :alpha .1)         ; mon-rmlp s'observe : (derniere-info mon-rmlp :surprise)

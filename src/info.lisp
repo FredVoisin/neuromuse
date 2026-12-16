@@ -51,7 +51,7 @@
 
 (defmethod couches-info ((ann ann))
   "Par defaut : la sortie, c'est-a-dire l'etat des cellules (perceptron,
-auto-assoc, hopfield et ses variantes, observateur)."
+auto-assoc, hopfield et ses variantes)."
   (couche-sortie ann (domaine-sortie ann)))
 
 (defmethod couches-info ((ann mlp))
@@ -125,23 +125,40 @@ de TEMP-SOM / TEMP-ROSOM."
   (let ((m (info-mesures ann)))
     (if (eq m t) (mapcar #'car *mesures-info*) m)))
 
-(defun enregistrer-info (ann moment)
+(defparameter *mesures-observateurs* '(:surprise :incertitude :info-predictive)
+  "Les cles des mesures des observateurs d'un reseau dans ses enregistrements, une
+valeur par observateur (voir :OBSERVATEURS), dans l'ordre de leur OUTPUT.")
+
+(defun valeurs-observateurs (ecoutes)
+  "ECOUTES, une liste de (OBSERVATEUR . A-ECOUTE) : les cles :observateurs (leurs
+noms) et *MESURES-OBSERVATEURS* (NIL pour un observateur qui n'a pas ecoute a ce
+pas, ou n'avait encore rien a mesurer), en plist."
+  (when ecoutes
+    (list* :observateurs (mapcar #'(lambda (e) (string (name (car e)))) ecoutes)
+           (loop for cle in *mesures-observateurs* for k from 0
+                 append (list cle (mapcar #'(lambda (e) (and (cdr e) (nth k (output (car e)))))
+                                          ecoutes))))))
+
+(defun enregistrer-info (ann moment &optional ecoutes)
   "Ajoute en tete de (INFO ANN) l'enregistrement du pas qui vient d'avoir lieu
-(MOMENT :run ou :learn), si (INFO-MESURES ANN) le demande ; garde au plus
+(MOMENT :run ou :learn), si (INFO-MESURES ANN) le demande, avec les mesures de
+ses observateurs (ECOUTES, voir VALEURS-OBSERVATEURS) ; garde au plus
 (INFO-MAX ANN) enregistrements. Une erreur dans une mesure ne casse pas le pas :
 elle est notee sous :erreur. Rend ANN."
   (let ((noms (mesures-info-actives ann)))
     (when noms
       (let ((e (handler-case
                    (let ((couches (couches-info ann)))
-                     (list* :moment moment
-                            :epoque (epoch ann)
-                            :temps (/ (get-internal-real-time) (float internal-time-units-per-second 1d0))
-                            :couches (mapcar #'first couches)
-                            (loop for nom in noms
-                                  for f = (cdr (assoc nom *mesures-info*))
-                                  append (list nom (mapcar #'(lambda (c) (funcall f (second c) (third c)))
-                                                           couches)))))
+                     (append
+                      (list* :moment moment
+                             :epoque (epoch ann)
+                             :temps (/ (get-internal-real-time) (float internal-time-units-per-second 1d0))
+                             :couches (mapcar #'first couches)
+                             (loop for nom in noms
+                                   for f = (cdr (assoc nom *mesures-info*))
+                                   append (list nom (mapcar #'(lambda (c) (funcall f (second c) (third c)))
+                                                            couches))))
+                      (valeurs-observateurs ecoutes)))
                  (error (c) (list :moment moment :epoque (epoch ann) :erreur (princ-to-string c)))))
             (max (info-max ann)))
         (push e (info ann))
@@ -163,7 +180,20 @@ elle est notee sous :erreur. Rend ANN."
 ;;; 3. Les moments : une methode :AROUND par fonction de pas. Un pas qui en appelle
 ;;; un autre sur le meme reseau (LEARN qui appelle RUN-MLP, FIND-WINNER,
 ;;; BACKPROPAGATE ; RAPPELER qui itere RUN-HOPFIELD) ne compte qu'une fois : le
-;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas.
+;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas. Apres le pas, ses
+;;; observateurs (slot OBSERVATEURS, observateur.lisp) l'ecoutent, puis l'etat est
+;;; enregistre. Sans INFO-MESURES ni observateur, le pas est appele tel quel.
+
+(defun faire-ecouter (ann moment)
+  "Les observateurs de ANN dont MOMENTS contient MOMENT (ou vaut T) ecoutent ;
+une erreur ne casse pas le pas : elle est gardee dans (ERREUR observateur).
+Rend une liste de (OBSERVATEUR . A-ECOUTE)."
+  (loop for o in (observateurs ann)
+        for ecoute = (let ((m (moments o))) (or (eq m t) (member moment m)))
+        when ecoute
+          do (handler-case (progn (learn o) (setf (erreur o) nil))
+               (error (c) (setf (output o) nil (erreur o) (princ-to-string c))))
+        collect (cons o (and ecoute (null (erreur o))))))
 
 (defvar *info-pas-en-cours* '()
   "Les reseaux dont un pas mesure est en cours (dans ce fil).")
@@ -174,12 +204,15 @@ elle est notee sous :erreur. Rend ANN."
   (let ((vars (remove-if #'(lambda (x) (member x lambda-list-keywords)) suite-lambda)))
     `(defmethod ,generique :around ((self ,classe) ,@suite-lambda)
        (declare (ignorable ,@vars))
-       (if (or (null (info-mesures self)) (member self *info-pas-en-cours*))
+       (if (or (and (null (info-mesures self)) (null (observateurs self)))
+               (member self *info-pas-en-cours*))
            (call-next-method)
-           (multiple-value-prog1
-               (let ((*info-pas-en-cours* (cons self *info-pas-en-cours*)))
-                 (call-next-method))
-             (enregistrer-info self ,moment))))))
+           (let (ecoutes)
+             (multiple-value-prog1
+                 (let ((*info-pas-en-cours* (cons self *info-pas-en-cours*)))
+                   (multiple-value-prog1 (call-next-method)
+                     (setf ecoutes (faire-ecouter self ,moment))))
+               (enregistrer-info self ,moment ecoutes)))))))
 
 (moment-info learn :learn ann)
 (moment-info backpropagate :learn transformer &optional in)
@@ -204,15 +237,19 @@ une valeur par couche) ; NIL si rien n'est enregistre."
     (if mesure (getf e mesure) e)))
 
 (defun serie-info (ann mesure &optional (couche 0))
-  "Les valeurs de MESURE pour COUCHE (un rang ou un nom, voir :couches) dans les
-enregistrements de ANN, du plus ancien au plus recent."
-  (loop for e in (reverse (info ann))
-        for k = (if (integerp couche) couche (position couche (getf e :couches) :test #'equal))
-        collect (and k (nth k (getf e mesure)))))
+  "Les valeurs de MESURE pour COUCHE (un rang ou un nom, voir :couches ; pour une
+mesure d'observateur, :surprise..., un rang ou un nom d'observateur, voir
+:observateurs) dans les enregistrements de ANN, du plus ancien au plus recent."
+  (let ((cle (if (member mesure *mesures-observateurs*) :observateurs :couches)))
+    (loop for e in (reverse (info ann))
+          for k = (if (integerp couche)
+                      couche
+                      (position (string couche) (getf e cle) :test #'string-equal))
+          collect (and k (nth k (getf e mesure))))))
 
 (defun info-reseaux (agent &optional (motif t))
   "Le dernier enregistrement de chaque reseau d'AGENT qui correspond a MOTIF (voir
 CHEMIN-CORRESPOND-P) : une liste de (CHEMIN . enregistrement)."
   (loop for (chemin . reseau) in (reseaux agent) for i from 0
-        when (chemin-correspond-p motif chemin reseau i)
+        when (and (typep reseau 'ann) (chemin-correspond-p motif chemin reseau i))
           collect (cons chemin (derniere-info reseau))))

@@ -9,6 +9,7 @@
 ;;;;    repartition, activite, saturation), fonctions de (DOMAINE VALEURS).
 ;;;;    Documentation : doc/info-etat.md. Info.lisp les applique a chaque pas
 ;;;;    aux couches de chaque classe de reseau (slots INFO, INFO-MESURES).
+;;;; 4. SYMBOLISER : un evenement ramene a un symbole, pour un observateur.
 ;;;;
 ;;;; Rien ici ne lit les slots d'un ANN : charge juste apres maths.lisp (dont il
 ;;;; reprend TRANSITION-MATRIX, MULTIPLY-TWO-MATRICES, INVENTAIRE-H, et les
@@ -319,5 +320,35 @@ sur la distribution elle-meme pour :DISTRIBUTION. NIL sous deux cellules."
 distribution."
    (let ((p (probabilites-couche domaine valeurs)))
      (when p (/ (count-if #'(lambda (x) (or (< x 0.05) (> x 0.95))) p) (float (length p)))))))
+
+;;; ------------------------------------------------------------------
+;;; 4. Un evenement ramene a un symbole : SYMBOLISER
+;;;
+;;; Ce qu'un observateur (observateur.lisp) ecoute est d'abord ramene a un
+;;; symbole, comparable par EQUAL. Une methode par sorte d'evenement : un
+;;; nombre, une trame ; un reseau a la sienne dans read-write.lisp (son
+;;; ETAT-SYMBOLIQUE), un observateur dans observateur.lisp.
+
+(defun indice-max (l)
+  "Le rang de la plus grande valeur de L (liste ou vecteur)."
+  (let ((l (coerce l 'list)))
+    (position (reduce #'max l) l)))
+
+(defgeneric symboliser (evenement)
+  (:documentation "EVENEMENT ramene a un symbole, comparable par EQUAL : un nombre,
+arrondi ; une suite d'un seul element, le symbole de cet element ; une suite
+plus longue de nombres (une trame), le rang de sa plus grande valeur ; un
+reseau, son ETAT-SYMBOLIQUE ; tout autre objet, lui-meme."))
+
+(defmethod symboliser ((evenement t))
+  evenement)
+
+(defmethod symboliser ((evenement number))
+  (round evenement))
+
+(defmethod symboliser ((evenement sequence))
+  (cond ((= 1 (length evenement)) (symboliser (elt evenement 0)))
+        ((and (plusp (length evenement)) (every #'numberp evenement)) (indice-max evenement))
+        (t evenement)))
 
 ; eof

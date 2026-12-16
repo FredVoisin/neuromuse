@@ -8,8 +8,9 @@
 ;;;; reglages a distance marchent sur un agent comme sur un reseau.
 ;;;;
 ;;;; Une seule classe, plusieurs modes : MAKE-AGENT choisit la sous-classe
-;;;; d'apres :MODE (une trame a la fois, un geste a la fois, ...), chaque
-;;;; mode etant enregistre par DEFINIR-MODE-AGENT la ou il est defini.
+;;;; d'apres :MODE, une facon d'agir (jouer une trame a la fois, un geste a la
+;;;; fois ; ecouter : :OBSERVATEUR, observateur.lisp), chaque mode etant
+;;;; enregistre par DEFINIR-MODE-AGENT la ou il est defini.
 ;;;;
 ;;;; Chaque reseau
 ;;;; embarque porte un CHEMIN, une liste qui dit d'ou il vient dans l'agent,
@@ -123,8 +124,8 @@ d'autre qu'INSTANCE : NOM lui-meme s'il est libre, sinon NOM-2, NOM-3..."
 (defun renommer (ann nom)
   "Donne a ANN le nom NOM, symbole de :NEUROMUSE (NOM-2... s'il est pris), lie
 a ANN ; l'ancien nom est delie s'il designait ANN. Si ANN est un AGENT, ses
-reseaux sont renommes d'apres ce nouveau nom (NOMMER-RESEAUX). Rend le nouveau
-nom."
+reseaux sont renommes d'apres ce nouveau nom (NOMMER-RESEAUX) ; si c'est un
+reseau, ses observateurs (NOMMER-OBSERVATEURS). Rend le nouveau nom."
   (let ((ancien (name ann)))
     (when (and ancien (symbolp ancien) (boundp ancien) (eq (symbol-value ancien) ann))
       (makunbound ancien))
@@ -132,7 +133,14 @@ nom."
       (setf (slot-value ann 'name) sym
             (symbol-value sym) ann)
       (when (typep ann 'agent) (nommer-reseaux ann))
+      (when (and (typep ann 'ann) (observateurs ann)) (nommer-observateurs ann))
       sym)))
+
+(defun nommer-observateurs (ann)
+  "Les observateurs de ANN (slot OBSERVATEURS) recoivent le nom ANN/OBS,
+ANN/OBS-2... Rend ANN."
+  (dolist (o (observateurs ann) ann)
+    (renommer o (format nil "~A/OBS" (name ann)))))
 
 (defun nom-chemin (chemin)
   "Le chemin en une chaine : (CHAINE 0 MLP) -> \"CHAINE-0-MLP\"."
@@ -145,9 +153,14 @@ embarque renomme a son tour les siens (par RENOMMER). Rend AGENT."
         do (renommer reseau (format nil "~A=~A" (name agent) (nom-chemin chemin))))
   agent)
 
+(defgeneric nom-par-defaut (agent)
+  (:documentation "Le nom d'un AGENT construit sans :NAME (AGENT, OBSERVATEUR...)."))
+
+(defmethod nom-par-defaut ((agent agent)) 'agent)
+
 (defmethod initialize-instance :after ((self agent) &key name)
   (setf (slot-value self 'reseaux) (normaliser-reseaux (slot-value self 'reseaux)))
-  (renommer self (or name 'agent)))
+  (renommer self (or name (nom-par-defaut self))))
 
 (defmethod (setf reseaux) :around (valeur (self agent))
   (prog1 (call-next-method (normaliser-reseaux valeur) self)

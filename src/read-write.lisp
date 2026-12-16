@@ -650,9 +650,10 @@ entier ou une liste. Par defaut, l'indice de la sortie la plus forte (OUTPUT,
 plusieurs sorties : mlp, rmlp, transformer...), ou 0/1 pour une seule
 sortie."))
 
-(defun indice-max (l)
-  (let ((l (coerce l 'list)))
-    (position (reduce #'max l) l)))
+;; un reseau ecoute par un observateur (information.lisp, observateur.lisp) : son
+;; etat symbolique
+(defmethod symboliser ((evenement ann))
+  (etat-symbolique evenement))
 
 (defmethod etat-symbolique ((ann ann))
   (let ((o (coerce (or (output ann) '()) 'list)))

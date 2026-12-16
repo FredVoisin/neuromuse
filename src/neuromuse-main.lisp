@@ -199,6 +199,10 @@ dimensions distincts.)"
     :initform nil :initarg :info-mesures :accessor info-mesures)
    (info-max
     :initform 1 :initarg :info-max :accessor info-max)
+   ;; les observateurs (observateur.lisp) qui ecoutent ce reseau a chaque pas
+   ;; (info.lisp) : pas d'initarg, SAVE ne les ecrit pas ; voir AJOUTER-OBSERVATEUR
+   (observateurs
+    :initform '() :accessor observateurs :type list)
    (verbose
     :initform '() :initarg :verbose :accessor verbose)))
 

@@ -1,8 +1,9 @@
 # Dynamique de l'information : surprise, incertitude, information prédictive
 
-*Décembre 2026. Code : `src/information.lisp` (fonctions pures, la structure `observer` ; dans `src/maths.lisp` jusqu'au 16 décembre 2026), `src/read-write.lisp`
-(`etat-symbolique`), `src/observateur.lisp` (l'agent `observateur`) ;
-tests : `tests/neuromuse.lisp` (sous-test « dynamique de l'information »).*
+*Décembre 2026. Code : `src/information.lisp` (fonctions pures, la structure `observer`, `symboliser` ; dans
+`src/maths.lisp` jusqu'au 16 décembre 2026), `src/read-write.lisp` (`etat-symbolique`), `src/observateur.lisp` (l'agent
+`observateur`), `src/info.lisp` (un réseau qui s'observe) ; tests : `tests/neuromuse.lisp` (sous-tests « dynamique de
+l'information » et « observateur »).*
 
 D'après S. A. Abdallah & M. D. Plumbley, « Information Dynamics and the Perception of Temporal Structure », dans
 J. Mayor, N. Ruh & K. Plunkett (éd.), *Connectionist Models of Behaviour and Cognition II*, World Scientific, 2009,
@@ -126,9 +127,11 @@ motif, puis redescend pendant que l'auditeur apprend.
 
 ## L'agent `observateur` (`src/observateur.lisp`)
 
-La structure `observer` (`information.lisp`) est le modèle ; la classe **`observateur`**, sous-classe d'`ann`, en fait un
-**agent** : il a un nom, `input`/`output`, `learn` (écouter un événement), `epoch`, `history`, `clear`, et les threads
-et serveurs des réseaux. `output` contient les mesures du dernier événement, (surprise incertitude
+La structure `observer` (`information.lisp`) est le modèle ; la classe **`observateur`** en fait un **agent** : depuis
+le 16 décembre 2026, c'est le mode `:observateur` de la classe `agent` (`(make-agent :mode :observateur ...)`, ou
+`make-instance 'observateur`, ou `make-observateur`), et non plus une sous-classe d'`ann` : il n'a ni poids ni couches,
+il compte des transitions. Il a un nom, `input`/`output`, `learn` (écouter un événement), `epoch`, `history`, `clear`,
+et les threads et serveurs des réseaux. `output` contient les mesures du dernier événement, (surprise incertitude
 info-prédictive), et `history` toutes les précédentes, la plus récente en tête.
 
 ```lisp
@@ -141,11 +144,21 @@ info-prédictive), et `history` toutes les précédentes, la plus récente en t�
 
 Ce qu'il écoute vient :
 
-- **d'un réseau**, sa `source` : `(make-observateur obs :source pinson-som)`, puis `(learn obs)` à chaque pas, après
-  `find-winner` ; il lit alors l'`etat-symbolique` du réseau (ci-dessous) ;
-- **sinon de son `input`**, un événement quelconque (une note, une trame…), ramené à un symbole par `symboliser` :
-  par défaut `symbole-par-defaut` (le nombre arrondi, ou l'indice du plus grand pour une trame), ou toute fonction,
-  par exemple une SOM qui quantifie les trames.
+- **de sa `source`**, si elle n'est pas NIL, le plus souvent un réseau : `(make-observateur obs :source pinson-som)`,
+  puis `(learn obs)` à chaque pas, après `find-winner`. La source n'est qu'une référence : l'observateur n'embarque pas
+  le réseau qu'il écoute et ne lui propage aucun réglage ;
+- **sinon de son `input`**, un événement quelconque (une note, une trame…).
+
+Ce qu'il écoute est ramené à un symbole par le générique **`symboliser`** (`information.lisp`) : le nombre arrondi ;
+le symbole de l'élément d'une suite d'un seul élément ; l'indice du plus grand pour une trame ; l'`etat-symbolique`
+d'un réseau (ci-dessous) ou d'un autre observateur ; tout autre objet, lui-même. Le slot `fonction-symbole` (NIL par
+défaut) le remplace par une fonction de son choix, par exemple une SOM qui quantifie les trames, ou le code binaire de
+la couche cachée d'un mlp :
+
+```lisp
+(make-observateur obs-cachee :source mon-mlp
+                  :fonction-symbole (lambda (r) (mapcar #'round (first (couches-cachees r)))))
+```
 
 Les symboles sont numérotés dans l'ordre d'apparition, jusqu'à `taille` ; `alpha` (lissage) et `oubli` (s'adapter aux
 changements) se règlent aussi en cours de route. **Attention au lissage** : `alpha` s'ajoute à chacune des `taille`
@@ -164,6 +177,41 @@ surprise de 5,3 nats, renvoyée à `/neuromuse/information`.
 (start-daemon auditeur "auditeur-out" (lambda () (osc-output-server auditeur "127.0.0.1" 9032)))
 (start-daemon auditeur "auditeur-ctl" (lambda () (osc-control-server auditeur 9033 512)))
 ```
+
+## Un réseau qui s'observe lui-même (`src/info.lisp`)
+
+Un réseau peut porter ses propres observateurs, dans son slot `observateurs` : `ajouter-observateur` en crée un dont la
+source est le réseau, nommé d'après lui (`MON-RMLP/OBS`, `MON-RMLP/OBS-2`…, renommés avec le réseau quand un agent
+l'embarque), et `retirer-observateur` les enlève.
+
+```lisp
+(ajouter-observateur mon-rmlp :alpha .1)              ; sa sortie la plus forte, à chaque pas
+(ajouter-observateur mon-rmlp :alpha .1 :moments '(:run)
+                     :fonction-symbole (lambda (r) (mapcar #'round (first (couches-cachees r)))))
+(setf (info-mesures mon-rmlp) t)
+(run-mlp mon-rmlp)
+(derniere-info mon-rmlp :incertitude)                ; une valeur par observateur
+```
+
+Après chaque pas du réseau (les mêmes que ceux qu'enregistre `info`, voir [info-etat.md](info-etat.md)), ses
+observateurs l'écoutent : tous les pas, ou seulement ceux de leur slot `moments` (`(:run)`, `(:learn)`). Leurs mesures
+restent dans leur `output` et leur `history` ; si `info-mesures` du réseau n'est pas NIL, elles s'ajoutent aussi à
+chaque enregistrement de `info`, sous `:observateurs` (leurs noms), `:surprise`, `:incertitude` et `:info-predictive`
+(une valeur par observateur, NIL pour celui qui n'a pas écouté à ce pas ou n'avait encore rien à mesurer), et se lisent
+avec `serie-info` (`(serie-info mon-rmlp :surprise 0)`, ou par le nom de l'observateur) ou `info-reseaux` depuis
+l'agent. Une erreur en écoutant ne casse pas le pas du réseau : elle reste dans `(erreur observateur)` (c'est le cas
+d'un `rosom`, qui n'a pas encore d'`etat-symbolique`).
+
+Un observateur ne change rien au réseau : avec ou sans lui, l'apprentissage et le jeu sont identiques au bit près
+(vérifié par les tests, sur un `rmlp` avec bruit sur les poids). Un agent qui embarque le réseau ne propage rien à ses
+observateurs : leurs réglages (`alpha`, `oubli`, `taille`) sont les leurs.
+
+Deux sens de « s'observer » : un observateur markovien de ses propres états dit à quel point le réseau est prévisible
+vu du dehors ; un réseau qui prédit la suite est aussi son propre modèle, et `surprise-prediction` mesure sa surprise
+devant ce qui arrive vraiment (ci-dessous, « Usages possibles »).
+
+**Attention aux pas** : une boucle qui appelle `learn` puis `run-mlp` à chaque instant fait écouter l'observateur deux
+fois par instant ; `:moments '(:run)` ne garde que le jeu.
 
 ## L'état discret d'un réseau : `etat-symbolique` (`src/read-write.lisp`)
 

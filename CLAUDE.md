@@ -34,7 +34,7 @@ Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra,
 depends on `make-listarray` from `misc`, hence loading after it), `information` (pure information theory:
 information dynamics and per-layer state measures, see below), `mlp`, `perceptron`, `hopfield`,
 `auto-assoc`, `som`, `rosom`, `rsom`, `read-write`, `udp` (the actual `.asd` also has
-`utils`, `transformer`, `cnn`, `midi`, `observateur`, `agent`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
+`utils`, `transformer`, `cnn`, `midi`, `agent`, `observateur`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
 (numerical/matrix code vs. generic utilities), with the duplicate `make-new-symbol` definition (also in
@@ -245,7 +245,9 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   generic functions, `osc-control` and the OSC control server (`osc-control-server` is now specialized on `t`) work
   on agents and networks alike. One class, several modes: `make-agent :mode m ...` picks the subclass registered
   with `definir-mode-agent` (`*modes-agent*`; no mode = a plain `agent`), `mode-agent` returns it; modes live
-  where their class is defined (none in this repository). `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
+  where their class is defined (in this repository, only `:observateur`, `src/observateur.lisp`). A mode is a way
+  of acting (playing, listening); an agent built without `:name` takes `(nom-par-defaut agent)` (`AGENT`,
+  `OBSERVATEUR`). `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
   agent, e.g. `(chaine 0 melange 1 rmlp)` (a bare ANN given in `:reseaux` gets `(i)`, its rank). `propagation` holds
   one rule per setting (`*propagation-defaut*`: `temp`, `net-temp`, `verbose` go down as is, `superdaemon` only when
   nil, `learn-fact` not at all): nil, t, `:arret`, `(:cible motif :facteur x :valeur f)` or a function. Propagation is
@@ -563,11 +565,24 @@ reaches it; it exports its own entry points from its `defpackage`.)
   forgetting), `dynamique-information`, `surprise-prediction`. Pure: the per-class side is in `read-write.lisp`,
   `etat-symbolique` (som: winner read from neuron distances; default: argmax of `output`; perceptron: its output
   pattern; memoire-associative: recalled pattern; hopfield-moderne: index of the most attended pattern; rosom:
-  error), next to `activation-state`. The agent is the class `observateur` (`src/observateur.lisp`, subclass of `ann`,
-  loaded after `read-write`): it wraps an `observer`; `learn` listens to one event -- `(etat-symbolique source)` if
-  `source` is a network, else `(input self)` through `symboliser` (default `symbole-par-defaut`) -- and puts (surprise
-  uncertainty predictive-info) in `output` and `history`; `clear`; `(setf alpha)`/`(setf oubli)` also update the
-  model (so OSC control works); `make-observateur`. UDP/OSC input and output servers in udp.lisp/osc.lisp (one
+  error), next to `activation-state`. The generic `symboliser` (`information.lisp`, with `indice-max`, moved there
+  from `read-write.lisp`) turns an event into a symbol: number rounded, one-element sequence its element's symbol,
+  longer number sequence its argmax, an `ann` its `etat-symbolique` (method in `read-write.lisp`), an observateur its
+  last symbol, anything else itself (it replaced `symbole-par-defaut`, Dec. 16, 2026). The listener is the class
+  `observateur` (`src/observateur.lisp`): since Dec. 16, 2026 a subclass of `agent`, mode `:observateur` (it was a
+  subclass of `ann`; it has no weights, it counts transitions), loaded after `agent`, with its own `epoch`; it wraps an
+  `observer`; `learn` listens to one event -- `source` if not nil (a reference only: not in `reseaux`, nothing is
+  propagated to it), else `(input self)`, turned into a symbol by `fonction-symbole` (nil by default = `symboliser`;
+  was the `symboliser` slot) -- and puts (surprise uncertainty predictive-info) in `output` and `history`; `clear`;
+  `(setf alpha)`/`(setf oubli)` also update the model (so OSC control works); `make-observateur`. A network can carry
+  observers: slot `observateurs` on `ann` (no initarg, not saved), `ajouter-observateur ann &rest initargs` (source the
+  network, named `NET/OBS`, `NET/OBS-2`..., renamed with the network by `renommer`/`nommer-observateurs`),
+  `retirer-observateur`. They listen after each step that `info` records (`moment-info` in `info.lisp`, also active
+  when `info-mesures` is nil but observers exist; observer slot `moments`: t or a list of `:run`/`:learn`); an error
+  while listening is kept in `(erreur observateur)` and does not break the step; when `info-mesures` is set, records
+  get `:observateurs` (names), `:surprise`, `:incertitude`, `:info-predictive` (one value per observer, nil if it did
+  not listen); `serie-info` reads them by observer rank or name. Bit for bit identical with or without observers
+  (tested). UDP/OSC input and output servers in udp.lisp/osc.lisp (one
   event per message; measures sent at `/neuromuse/information`), tested end to end on localhost. Beware: `alpha` is
   added to each of the `taille` cells of a prediction (mass alpha x taille for the unexpected).
 - `inventaire` / `inventaire-h` — generic tally: distinct elements of a list and their occurrence counts,

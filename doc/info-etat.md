@@ -56,6 +56,7 @@ Une plist :
 | `:temps` | l'heure, en secondes (`get-internal-real-time`, double précision) |
 | `:couches` | les noms des couches mesurées, dans l'ordre (section 5) |
 | une clé par mesure | la liste des valeurs, une par couche ; NIL quand la mesure n'a pas de sens pour la couche |
+| `:observateurs`, `:surprise`, `:incertitude`, `:info-predictive` | seulement si le réseau porte des observateurs (section 7) : leurs noms, puis leurs mesures, une valeur par observateur |
 
 Si une mesure échoue, le pas n'est pas interrompu : l'enregistrement porte `:erreur` et le message.
 
@@ -92,7 +93,7 @@ Seul ce que le réseau garde déjà de son dernier pas est mesuré : rien n'est 
 | `neocognitron` | idem (`s-1`, `c-2`…) : cellules S `:reel`, cellules C `:unite` (ψ = φ/(α + φ)) |
 | `som`, `rsom` | `carte` : l'activité de chaque cellule, normalisée comme dans la fenêtre Ltk, 1 − (d − d_min)/(d_max − d_min) : 1 pour le gagnant, 0 pour la cellule la plus loin, d'après les distances que `find-winner` (ou `learn`) a laissées dans les neurones (pour la `rsom`, \|y\|). Domaine `:unite` par convention |
 | `rosom` | `contexte` : la valeur de contexte de chaque cellule (troisième élément de `input-context`), `:reel`. Les réponses des cellules ne sont pas gardées, et les recalculer tirerait le bruit de `temp-som`/`temp-rosom` |
-| `perceptron`, `auto-assoc`, `hopfield` et ses variantes, `observateur` | `sortie` : l'état des cellules. `perceptron` : domaine de sa `out-fun` ; `auto-assoc` : `:bipolaire` (tanh) ; Hopfield : `:unite` ; `observateur` (surprise, incertitude, information prédictive) : `:reel` |
+| `perceptron`, `auto-assoc`, `hopfield` et ses variantes | `sortie` : l'état des cellules. `perceptron` : domaine de sa `out-fun` ; `auto-assoc` : `:bipolaire` (tanh) ; Hopfield : `:unite` |
 
 ## 6. Quand un pas est enregistré
 
@@ -111,6 +112,8 @@ fonctions (`train-*`, `generate`, `rejouer`, les serveurs UDP/OSC) enregistrent 
 l'apprentissage et le jeu sont identiques au bit près (vérifié par les tests, sur un `rmlp` avec bruit sur les poids).
 Quand `info-mesures` vaut NIL, le seul coût est un test par pas.
 
+Après le pas et avant l'enregistrement, les **observateurs** du réseau l'écoutent (section 7).
+
 ## 7. Lire les mesures, depuis un agent
 
 | Fonction | Rend |
@@ -124,6 +127,14 @@ Quand `info-mesures` vaut NIL, le seul coût est un test par pas.
 Un `agent` a son propre `info-mesures`, qui descend à tous ses réseaux comme `temp` (règle `t` dans
 `*propagation-defaut*`) : `(setf (info-mesures agent) '(:h-binaire))` règle tous les réseaux embarqués.
 `info-max` ne descend pas : il se règle réseau par réseau, ou avec `regler-reseaux`.
+
+**Un réseau qui s'observe.** Un réseau peut porter des observateurs (`ajouter-observateur`, slot `observateurs`, voir
+[dynamique-information.md](dynamique-information.md)) : après chacun de ses pas, ils l'écoutent et mesurent la
+surprise, l'incertitude et l'information prédictive de son état discret (sa sortie la plus forte par défaut, ou ce que
+donne leur `fonction-symbole`, p. ex. le code binaire d'une couche cachée). Si `info-mesures` n'est pas NIL, ces
+valeurs s'ajoutent à l'enregistrement, une par observateur, et `(serie-info ann :incertitude 0)` en donne la suite
+pour le premier observateur (ou par son nom, `"MON-RMLP/OBS"`). Contrairement aux mesures de la section 4, elles
+dépendent de tous les pas précédents : c'est un modèle appris en écoutant.
 
 ## 8. Ajouter une mesure
 
@@ -155,7 +166,8 @@ Les mesures connues sont dans `*mesures-info*`, dans l'ordre de leur définition
 ## 10. Pas encore fait
 
 - **L'information mutuelle** (entre cellules et sortie, entre couches, entre cellules et une grandeur donnée par
-  l'agent) : elle ne se calcule pas sur un instant mais sur une suite d'instants, une fenêtre glissante d'états.
+  l'agent) : elle ne se calcule pas sur un instant mais sur une suite d'instants, une fenêtre glissante d'états
+  (comme les observateurs, qui gardent un modèle d'un pas à l'autre).
 - **L'envoi en OSC** des enregistrements : il sera géré par l'agent ou le programme qui les lit.
 - Une classe sans méthode `couches-info` propre est mesurée sur sa sortie (`output`) ; une classe qui garde d'autres
   états ajoute une méthode `couches-info`.

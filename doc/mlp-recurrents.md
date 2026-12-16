@@ -55,9 +55,10 @@ rend l'instance.
 
 ### Ce qui n'est pas un réseau de neurones
 
-- `observateur` (`observateur.lisp`) dérive de `ann`, mais c'est un auditeur statistique : il mesure la surprise,
-  l'incertitude et l'information prédictive d'une suite d'événements (Abdallah et Plumbley 2009 ; voir
-  [dynamique-information.md](dynamique-information.md)).
+- `observateur` (`observateur.lisp`) est un auditeur statistique : il mesure la surprise, l'incertitude et
+  l'information prédictive d'une suite d'événements (Abdallah et Plumbley 2009 ; voir
+  [dynamique-information.md](dynamique-information.md)). Il a dérivé de `ann` jusqu'au 16 décembre 2026 ; c'est
+  maintenant le mode `:observateur` d'`agent`, et un réseau peut porter ses propres observateurs.
 - `agent` (`agent.lisp`) n'est pas un `ann` : c'est un conteneur qui embarque plusieurs réseaux et leur transmet ses
   réglages (température, verbosité…), à la main ou par OSC. Ses modes sont définis là où leur classe est écrite ;
   aucun dans ce dépôt.

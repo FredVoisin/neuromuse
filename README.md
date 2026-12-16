@@ -190,10 +190,11 @@ integrate-and-fire response (`:reponse :potentiel`).
 | `hopfield-continu` | `hopfield.lisp` | `hopfield` | Hopfield 1984: graded outputs between 0 and 1, continuous dynamics, learned fixed points |
 
 **Not networks, but built on them**
-- `observateur` (`observateur.lisp`, derives from `ann`) — the *information dynamics* of any network as it plays
+- `observateur` (`observateur.lisp`, the `:observateur` mode of `agent`) — the *information dynamics* of any network as it plays
   (Abdallah & Plumbley 2009): surprise, uncertainty and predictive information of its successive states (SOM winners,
   decisions, recalled memories), in real time or over a whole sequence; it listens to notes, frames or another
-  network over OSC and sends its surprise back ([doc](doc/dynamique-information.md), in French).
+  network over OSC and sends its surprise back; a network can also carry its own observers and observe itself
+  ([doc](doc/dynamique-information.md), in French).
 - `agent` (`agent.lisp`, not an `ann`) — a container that embeds several networks and passes its settings down to
   them (temperature, noise, verbosity...), from the REPL or over OSC.
 
@@ -211,6 +212,8 @@ live in the Ltk window. MLP, SOM and transformer networks can be driven in real 
 - **`rmlp`**: feedback from the output (Jordan) or both (Elman + Jordan), with damping and teacher forcing; `run-mlp` right after `learn` replays the same step instead of advancing the memory twice; a saved `rmlp` now reloads.
 - **`maths.lisp`**: `softplus`; `logistic`, `sigmoide` and `boltzmann-distr` no longer overflow (including Boltzmann annealing at low temperature); `cosine` no longer collapses at small angles; entropy rate and predictive information rate recomputed from observed transitions and the stationary distribution.
 - `som`: optional STDP. `perceptron`: margin rule (`:calcraft`). MIDI file writing.
+- **State of a network at each step** (`info`, `info-mesures`, `info-max` on every network): binary entropy, spread, activity and saturation of each layer, recorded after each `run` and `learn` when asked for, read by the agent that embeds the network ([doc](doc/info-etat.md), in French). Off by default; learning and play are unchanged bit for bit.
+- **Observers**: `observateur` is now a mode of `agent` (`(make-agent :mode :observateur)`), and any network can carry its own observers (`ajouter-observateur`), which measure the surprise, uncertainty and predictive information of its states at each step: a network that observes itself ([doc](doc/dynamique-information.md), in French). The generic `symboliser` turns an event or a network into a symbol. The pure information-theory code (information dynamics, layer measures) now lives in `src/information.lisp`.
 
 **October 2026** — Major updates : architectures and methods (learn, etc) generalized and unified. New architectures. Matrix computation optimized. Neural nets explicitely as graphs, with export to .dot ([graphviz](https://graphviz.org/)) format. OpenSoundControl layer.
 
