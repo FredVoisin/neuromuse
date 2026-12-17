@@ -555,14 +555,14 @@ reaches it; it exports its own entry points from its `defpackage`.)
   when it is 0, its historical `temp` noise (+-temp/2, same draws) still applies, so old pieces replay bit for bit;
   `rosom` unchanged (`temp-som`, `temp-rosom`). At 0 nothing is drawn: checked bit for bit before/after on every
   touched class, and by the `bruit` subtest.
-  `src/bruit.lisp` (Dec. 17, 2026, loaded right after `agent`): generic `reglages-bruit` = the noise settings a network
+  `src/bruit.lisp` (Dec. 17, 2026, loaded right after `agent`): generic `noise-settings` = the noise settings a network
   reads, as keywords naming SETF-able accessors (`:net-temp :temp` by default; perceptron drops `:temp` with a
   `binary` out-fun; rmlp adds `:bruit-forcage`; rsom `:net-temp` only; rosom `:temp :temp-som :temp-rosom`, or
   `:temp :bruit-poids` for `:kaipainen-1997`; an agent: its own two plus its networks'). `noiser cible &rest
   (cle valeur ...)` sets the ones the target reads and warns about the others (second value: the ignored keys); keys
   may be OSC strings (`/neuromuse/control noiser net-temp 0.05 temp-som 0.1`). On an agent, `net-temp`/`temp`
   are set on the agent (its propagation rules apply), the other keys go to each network that reads them. A class
-  with another noise setting adds a `reglages-bruit` method A value may be a function of the current value (applied once).
+  with another noise setting adds a `noise-settings` method. A value may be a function of the current value (applied once).
   Noise programme: slot `noiser-fct` on `ann` (and `agent`), no initarg (not saved), a plist `(key function ...)`;
   at the start of each step (the `moment-info` :around methods of `info.lisp`, now also active when only
   `noiser-fct` is set, once per outer step), `appliquer-noiser-fct` sets each key to `(function net)` (nil = leave it).

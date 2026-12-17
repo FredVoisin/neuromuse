@@ -63,9 +63,9 @@ avec sa loi et ses tirages. Une `som` réglée par `temp` rejoue donc bit pour b
 
 *Code : `src/bruit.lisp`.*
 
-`(reglages-bruit r)` dit quels réglages de bruit le réseau `r` lit, en mots-clés :
+`(noise-settings r)` dit quels réglages de bruit le réseau `r` lit, en mots-clés :
 
-| Classe | `reglages-bruit` |
+| Classe | `noise-settings` |
 |---|---|
 | la plupart (`mlp`, `transformer`, `lenet`, `neocognitron`, `som`, Hopfield, `auto-assoc`, `esn`) | `:net-temp :temp` |
 | `perceptron` | `:net-temp`, plus `:temp` si `out-fun` n'est pas `binary` |
@@ -77,7 +77,7 @@ avec sa loi et ses tirages. Une `som` réglée par `temp` rejoue donc bit pour b
 `(noiser r :net-temp 0.05 :temp-som 0.1 ...)` règle sur `r` ceux de ces réglages qu'il lit, et ignore les autres
 avec un avertissement. Il rend `r`, et en second la liste des réglages ignorés. Les clés peuvent être des chaînes : en
 OSC, `/neuromuse/control noiser net-temp 0.05 temp-som 0.1` ; la casse et les accents sont ignorés. La requête
-`/neuromuse/control état reglages-bruit` répond la liste des réglages lus.
+`/neuromuse/control état noise-settings` répond la liste des réglages lus.
 
 Une valeur peut être une fonction de la valeur actuelle : `(noiser r :temp (lambda (x) (* x 0.5)))` divise
 `temp` par deux. Sur un agent, chaque réseau applique la fonction à sa propre valeur :
@@ -93,7 +93,7 @@ Pour un `agent` :
 Dans le code de 2001-2003 (`legacy/`), `noiser` était l'ancien nom de `noise`, qui bruite une valeur : un fichier
 ancien qui l'appelle doit être corrigé en `noise` avant d'être rejoué.
 
-Une classe qui lit un autre réglage de bruit, dans neuromuse ou ailleurs, ajoute une méthode à `reglages-bruit` ; le
+Une classe qui lit un autre réglage de bruit, dans neuromuse ou ailleurs, ajoute une méthode à `noise-settings` ; le
 réglage doit être le nom d'un accesseur qu'on peut régler par `setf`.
 
 ## Un bruit qui change pendant le jeu : le programme `noiser-fct`

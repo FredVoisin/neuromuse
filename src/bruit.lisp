@@ -4,54 +4,54 @@
 ;;;
 ;;; Chaque classe lit ses propres reglages de bruit : NET-TEMP et TEMP pour la
 ;;; plupart, NET-TEMP seul pour le RSOM, TEMP-SOM et TEMP-ROSOM (ou BRUIT-POIDS)
-;;; pour le ROSOM, BRUIT-FORCAGE en plus pour le RMLP. REGLAGES-BRUIT dit lesquels
+;;; pour le ROSOM, BRUIT-FORCAGE en plus pour le RMLP. NOISE-SETTINGS dit lesquels
 ;;; un reseau lit ; NOISER applique a un reseau, ou a chacun des reseaux
 ;;; d'un agent, ceux qu'il lit parmi les reglages donnes :
 ;;;
 ;;;   (noiser r :net-temp 0.05 :temp-som 0.1)
 ;;;   (noiser agent :temp-som (lambda (x) (* x 0.5)))  ; chacun la moitie du sien
 ;;;   /neuromuse/control noiser net-temp 0.05 temp-som 0.1     (OSC)
-;;;   /neuromuse/control état reglages-bruit                         (OSC)
+;;;   /neuromuse/control état noise-settings                         (OSC)
 ;;;
 ;;; Une classe qui lit un autre reglage de bruit ajoute une methode a
-;;; REGLAGES-BRUIT ; chaque reglage est le nom d'un accesseur SETF-able.
+;;; NOISE-SETTINGS ; chaque reglage est le nom d'un accesseur SETF-able.
 ;;;
 ;;; NOISER-FCT, le programme de bruit (fin du fichier), recalcule un reglage par
 ;;; une fonction du reseau au debut de chaque pas.
 
 (in-package :neuromuse)
 
-(defgeneric reglages-bruit (cible)
+(defgeneric noise-settings (cible)
   (:documentation "Les reglages de bruit que CIBLE prend en compte, en mots-cles
 (:NET-TEMP, :TEMP, ...), chacun le nom d'un accesseur SETF-able. Pour un agent :
 TEMP et NET-TEMP, qu'il propage, et ceux de ses reseaux."))
 
-(defmethod reglages-bruit ((r ann))
+(defmethod noise-settings ((r ann))
   (list :net-temp :temp))
 
-(defmethod reglages-bruit ((r perceptron))
+(defmethod noise-settings ((r perceptron))
   ;; TEMP passe par OUT-FUN : BINARY, le defaut, l'ignore.
   (if (member (out-fun r) (list #'binary 'binary))
       (list :net-temp)
       (list :net-temp :temp)))
 
-(defmethod reglages-bruit ((r rmlp))
+(defmethod noise-settings ((r rmlp))
   ;; BRUIT-FORCAGE n'agit qu'avec FORCAGE.
   (append (call-next-method) (list :bruit-forcage)))
 
-(defmethod reglages-bruit ((r rsom))
+(defmethod noise-settings ((r rsom))
   (list :net-temp))
 
-(defmethod reglages-bruit ((r rosom))
+(defmethod noise-settings ((r rosom))
   ;; TEMP : ACTIVATION, lue par les serveurs ; le gagnant selon le modele.
   (if (eq (model r) :kaipainen-1997)
       (list :temp :bruit-poids)
       (list :temp :temp-som :temp-rosom)))
 
-(defmethod reglages-bruit ((a agent))
+(defmethod noise-settings ((a agent))
   (let ((reglages (list :net-temp :temp)))
     (loop for (nil . r) in (reseaux a)
-          do (dolist (k (reglages-bruit r))
+          do (dolist (k (noise-settings r))
                (pushnew k reglages)))
     (sort-reglages-bruit reglages)))
 
@@ -88,7 +88,7 @@ actuelle de CLE)."
 
 (defgeneric noiser (cible &rest reglages)
   (:documentation "Applique a CIBLE, parmi REGLAGES (cle valeur ...), ceux qu'elle
-lit (REGLAGES-BRUIT), et ignore les autres avec un avertissement. Une valeur
+lit (NOISE-SETTINGS), et ignore les autres avec un avertissement. Une valeur
 peut etre une fonction de la valeur actuelle : (noiser r :temp (lambda (x)
 (* x 0.5))) ; sur un agent, chaque reseau applique la fonction a sa propre
 valeur. Les cles sont
@@ -98,7 +98,7 @@ a chacun de ses reseaux qui les lit. Rend CIBLE, et en second la liste des cles
 que personne n'a lues."))
 
 (defmethod noiser ((r ann) &rest reglages)
-  (let ((permis (reglages-bruit r))
+  (let ((permis (noise-settings r))
         (ignores '()))
     (loop for (cle . valeur) in (lire-reglages-bruit reglages)
           do (if (member cle permis)
@@ -116,7 +116,7 @@ que personne n'a lues."))
                  (appliquer-reglage-bruit a cle valeur)
                  (let ((lu nil))
                    (loop for (nil . r) in (reseaux a)
-                         when (member cle (reglages-bruit r))
+                         when (member cle (noise-settings r))
                            do (noiser r cle valeur)
                               (setf lu t))
                    (unless lu (push cle ignores)))))
@@ -150,9 +150,9 @@ valeur n'est pas une fonction."
     entrees))
 
 (defmethod (setf noiser-fct) :around (programme (r ann))
-  "Garde les entrees que R lit (REGLAGES-BRUIT), cles en mots-cles ; ignore les
+  "Garde les entrees que R lit (NOISE-SETTINGS), cles en mots-cles ; ignore les
 autres avec un avertissement."
-  (let ((permis (reglages-bruit r))
+  (let ((permis (noise-settings r))
         (garde '())
         (ignores '()))
     (loop for (cle . f) in (lire-programme-bruit programme)
@@ -165,7 +165,7 @@ autres avec un avertissement."
 
 (defmethod (setf noiser-fct) :around (programme (a agent))
   "Garde les entrees qu'au moins un reseau d'A lit."
-  (let ((permis (reglages-bruit a))
+  (let ((permis (noise-settings a))
         (garde '())
         (ignores '()))
     (loop for (cle . f) in (lire-programme-bruit programme)
@@ -179,7 +179,7 @@ autres avec un avertissement."
 (defmethod (setf noiser-fct) :after (programme (a agent))
   "Donne a chaque reseau d'A les entrees de PROGRAMME qu'il lit."
   (loop for (nil . r) in (reseaux a)
-        for permis = (reglages-bruit r)
+        for permis = (noise-settings r)
         do (setf (noiser-fct r)
                  (loop for (cle f) on programme by #'cddr
                        when (member cle permis) append (list cle f)))))

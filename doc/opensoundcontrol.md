@@ -81,11 +81,11 @@ segment doesn't resolve (e.g. a generic address shared by several parameters/act
 
 Noise is one such action: `noiser` (doc/bruit.md) sets, on a network or on every network of an agent,
 the noise settings each one actually reads (`net-temp`, `temp`, a rosom's `temp-som`/`temp-rosom`...),
-ignoring the others with a warning; `état reglages-bruit` asks which ones a target reads:
+ignoring the others with a warning; `état noise-settings` asks which ones a target reads:
 
 ```lisp
 ("/neuromuse/control" "noiser" "net-temp" 0.05 "temp-som" 0.1)   ;; -> (noiser ann "net-temp" 0.05 "temp-som" 0.1)
-("/neuromuse/control" "état" "reglages-bruit")                   ;; -> reply: /neuromuse/valeur <name> reglages-bruit net-temp temp ...
+("/neuromuse/control" "état" "noise-settings")                   ;; -> reply: /neuromuse/valeur <name> noise-settings net-temp temp ...
 ```
 
 — so the exact same server/thread that adjusts `learn-fact` live can also kick off a trained network's
