@@ -65,6 +65,8 @@ LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
    (history :initform '() :initarg :history :accessor history)
    ;; les mesures d'etat a calculer dans les reseaux (info.lisp) : descend a tous
    (info-mesures :initform nil :initarg :info-mesures :accessor info-mesures)
+   ;; le programme de bruit (bruit.lisp) : donne a chacun de ses reseaux
+   (noiser-fct :initform '() :accessor noiser-fct)
    ;; propres a l'agent
    (reseaux :initarg :reseaux :initform '() :accessor reseaux
             :documentation "Les reseaux embarques : une liste de (CHEMIN . ANN).")

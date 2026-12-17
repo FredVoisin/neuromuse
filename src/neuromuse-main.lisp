@@ -203,6 +203,11 @@ dimensions distincts.)"
    ;; (info.lisp) : pas d'initarg, SAVE ne les ecrit pas ; voir AJOUTER-OBSERVATEUR
    (observateurs
     :initform '() :accessor observateurs :type list)
+   ;; le programme de bruit (bruit.lisp) : (cle fonction ...), chaque reglage de
+   ;; bruit recalcule par sa fonction du reseau au debut de chaque pas (info.lisp).
+   ;; Pas d'initarg : SAVE ne l'ecrit pas.
+   (noiser-fct
+    :initform '() :accessor noiser-fct :type list)
    (verbose
     :initform '() :initarg :verbose :accessor verbose)))
 

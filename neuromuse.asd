@@ -27,6 +27,7 @@
 		 (:file "midi")
 		 (:file "read-write")
 		 (:file "agent")
+		 (:file "bruit")
 		 (:file "observateur")
 		 (:file "info")
 		 (:file "osc")

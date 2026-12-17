@@ -180,9 +180,11 @@ elle est notee sous :erreur. Rend ANN."
 ;;; 3. Les moments : une methode :AROUND par fonction de pas. Un pas qui en appelle
 ;;; un autre sur le meme reseau (LEARN qui appelle RUN-MLP, FIND-WINNER,
 ;;; BACKPROPAGATE ; RAPPELER qui itere RUN-HOPFIELD) ne compte qu'une fois : le
-;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas. Apres le pas, ses
+;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas. Avant le pas, son
+;;; programme de bruit (NOISER-FCT, bruit.lisp) regle son bruit ; apres le pas, ses
 ;;; observateurs (slot OBSERVATEURS, observateur.lisp) l'ecoutent, puis l'etat est
-;;; enregistre. Sans INFO-MESURES ni observateur, le pas est appele tel quel.
+;;; enregistre. Sans INFO-MESURES, observateur ni programme de bruit, le pas est
+;;; appele tel quel.
 
 (defun faire-ecouter (ann moment)
   "Les observateurs de ANN dont MOMENTS contient MOMENT (ou vaut T) ecoutent ;
@@ -204,10 +206,11 @@ Rend une liste de (OBSERVATEUR . A-ECOUTE)."
   (let ((vars (remove-if #'(lambda (x) (member x lambda-list-keywords)) suite-lambda)))
     `(defmethod ,generique :around ((self ,classe) ,@suite-lambda)
        (declare (ignorable ,@vars))
-       (if (or (and (null (info-mesures self)) (null (observateurs self)))
+       (if (or (and (null (info-mesures self)) (null (observateurs self)) (null (noiser-fct self)))
                (member self *info-pas-en-cours*))
            (call-next-method)
            (let (ecoutes)
+             (when (noiser-fct self) (appliquer-noiser-fct self))
              (multiple-value-prog1
                  (let ((*info-pas-en-cours* (cons self *info-pas-en-cours*)))
                    (multiple-value-prog1 (call-next-method)
@@ -226,6 +229,7 @@ Rend une liste de (OBSERVATEUR . A-ECOUTE)."
 (moment-info run-lenet :run lenet &rest args)
 (moment-info run-neocognitron :run neocognitron &rest args)
 (moment-info find-winner :run som &rest args)
+(moment-info run-esn :run esn &rest args)
 
 ;;; ------------------------------------------------------------------
 ;;; 4. Lecture

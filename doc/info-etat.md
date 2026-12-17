@@ -102,7 +102,7 @@ Après chaque appel des fonctions de pas, par une méthode `:around` :
 | Moment | Fonctions |
 |---|---|
 | `:learn` | `learn` (toutes les classes), `backpropagate` (`transformer`, `lenet`) |
-| `:run` | `run-mlp`, `run-perceptron`, `run-auto-assoc`, `run-hopfield`, `rappeler`, `run-transformer`, `run-lenet`, `run-neocognitron`, `find-winner` (`som`, `rsom`, `rosom`) |
+| `:run` | `run-mlp`, `run-perceptron`, `run-auto-assoc`, `run-hopfield`, `rappeler`, `run-transformer`, `run-lenet`, `run-neocognitron`, `find-winner` (`som`, `rsom`, `rosom`), `run-esn` (depuis le 17 décembre 2026) |
 
 **Un pas qui en appelle d'autres sur le même réseau ne compte qu'une fois** : un `learn` qui appelle `find-winner` ou
 `backpropagate`, un `rappeler` qui itère `run-hopfield`, donnent un seul enregistrement. Les boucles qui appellent ces

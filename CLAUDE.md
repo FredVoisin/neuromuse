@@ -34,7 +34,7 @@ Lisp/wire-format utilities), `maths` (transfer functions, matrix/vector algebra,
 depends on `make-listarray` from `misc`, hence loading after it), `information` (pure information theory:
 information dynamics and per-layer state measures, see below), `mlp`, `perceptron`, `hopfield`,
 `auto-assoc`, `som`, `rosom`, `rsom`, `read-write`, `udp` (the actual `.asd` also has
-`utils`, `transformer`, `cnn`, `midi`, `agent`, `observateur`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
+`utils`, `transformer`, `cnn`, `esn`, `midi`, `agent`, `bruit`, `observateur`, `info`, `osc` — check `neuromuse.asd` itself for the exact current list). Load order matters — later files depend on
 classes/functions (e.g. `ANN`, `make-new-symbol`, matrix helpers) defined earlier. `maths.lisp` and
 `misc.lisp` used to be one file, `maths&misc.lisp`; split along the line the old name already implied
 (numerical/matrix code vs. generic utilities), with the duplicate `make-new-symbol` definition (also in
@@ -279,7 +279,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   name is refused; setting it to NIL empties `info`) and `info-max` (records kept, 1 by default, NIL = unbounded) on
   `ann`. `:around` methods (macro `moment-info`) on `learn`, `backpropagate` (transformer, lenet) -> `:learn`, and
   `run-mlp`, `run-perceptron`, `run-auto-assoc`, `run-hopfield`, `rappeler`, `run-transformer`, `run-lenet`,
-  `run-neocognitron`, `find-winner` (som) -> `:run` push a plist `(:moment :epoque :temps :couches names <mesure>
+  `run-neocognitron`, `find-winner` (som), `run-esn` (since Dec. 17, 2026) -> `:run` push a plist `(:moment :epoque :temps :couches names <mesure>
   (one value per layer) ...)`; a step that calls another step on the same net counts once (`*info-pas-en-cours*`).
   Measures (`definir-mesure-info`): `:h-binaire`, `:h-repartition`, `:activite`, `:saturation`, on layers given by the
   generic `couches-info` as `(nom domaine valeurs)`, domain from the transfer function (`domaine-fonction`: `:unite`,
@@ -555,7 +555,22 @@ reaches it; it exports its own entry points from its `defpackage`.)
   when it is 0, its historical `temp` noise (+-temp/2, same draws) still applies, so old pieces replay bit for bit;
   `rosom` unchanged (`temp-som`, `temp-rosom`). At 0 nothing is drawn: checked bit for bit before/after on every
   touched class, and by the `bruit` subtest.
-- `noise` (replaces the old `noiser`) — random perturbation of a number/list/vector/array/`neuron`/`ann` (arrays since
+  `src/bruit.lisp` (Dec. 17, 2026, loaded right after `agent`): generic `reglages-bruit` = the noise settings a network
+  reads, as keywords naming SETF-able accessors (`:net-temp :temp` by default; perceptron drops `:temp` with a
+  `binary` out-fun; rmlp adds `:bruit-forcage`; rsom `:net-temp` only; rosom `:temp :temp-som :temp-rosom`, or
+  `:temp :bruit-poids` for `:kaipainen-1997`; an agent: its own two plus its networks'). `noiser cible &rest
+  (cle valeur ...)` sets the ones the target reads and warns about the others (second value: the ignored keys); keys
+  may be OSC strings (`/neuromuse/control noiser net-temp 0.05 temp-som 0.1`). On an agent, `net-temp`/`temp`
+  are set on the agent (its propagation rules apply), the other keys go to each network that reads them. A class
+  with another noise setting adds a `reglages-bruit` method A value may be a function of the current value (applied once).
+  Noise programme: slot `noiser-fct` on `ann` (and `agent`), no initarg (not saved), a plist `(key function ...)`;
+  at the start of each step (the `moment-info` :around methods of `info.lisp`, now also active when only
+  `noiser-fct` is set, once per outer step), `appliquer-noiser-fct` sets each key to `(function net)` (nil = leave it).
+  Setting it keeps only the keys the network reads (warning), errors on a non-function; a function that signals an
+  error is dropped from the programme with a warning, the step goes on. On an agent, each network gets the entries it
+  reads (no propagation rules).
+- `noise` (replaces the old `noiser` of the 2001-2003 code in `legacy/`, which did what `noise` does; the name
+  `noiser` now belongs to the noise-settings generic above) — random perturbation of a number/list/vector/array/`neuron`/`ann` (arrays since
   Dec. 17, 2026: a copy, float element type kept);
   `mlp`'s `learn`/`run-mlp` call it on the net via `net-temp` to add weight jitter.
 - Gotcha: `ANN`'s `learn-fact` slot defaults to `0.0`, and `make-MLP`/`make-rMLP` don't override it — a
