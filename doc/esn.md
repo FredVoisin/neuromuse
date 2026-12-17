@@ -1,104 +1,100 @@
 # Le réseau à états d'écho (`esn`)
 
-*Décembre 2026. Code : `src/esn.lisp` ; exemple : `examples/esn-mso.lisp`.*
+*Echo state network* de Herbert Jaeger (2001, 2002 ; Jaeger & Haas 2004) : un réseau récurrent dont **seule la lecture est apprise**. Classe `esn` (`src/esn.lisp`, sous-classe de `ann`), exemple `examples/esn-mso.lisp`.
 
-Un *echo state network* (Jaeger 2001, 2002) est un réseau récurrent dont **on n'apprend que la lecture**. Le
-**réservoir** est tiré au hasard une fois pour toutes, puis laissé tel quel : ce sont N neurones `tanh` reliés de façon
-creuse. Il garde en mémoire un écho des entrées récentes, et une simple régression linéaire apprend à lire cet écho.
-L'apprentissage n'a donc ni rétropropagation à travers le temps ni descente de gradient : une seule résolution suffit.
+## 1. Le principe
 
-C'est l'autre façon de donner de la mémoire à un réseau, à côté du `rmlp`. Le `rmlp` apprend tous ses poids, mais sur
-un seul pas (voir [mlp-recurrents.md](mlp-recurrents.md), section 5) ; l'`esn` n'apprend rien dans sa récurrence, mais
-sa lecture voit tout l'état du réservoir.
-
-## Les équations
+Un réservoir de neurones, reliés entre eux au hasard, est tiré une fois pour toutes et ne bouge plus. Il transforme la suite d'entrées en une suite d'états riches, qui gardent une trace du passé récent. Un simple réglage linéaire, la matrice de lecture `W_out`, apprend à en tirer la sortie voulue. Comme `W_out` se calcule en une seule résolution (régression ridge), il n'y a pas de rétropropagation à travers le temps, à la différence de `rmlp`.
 
 ```
-x(n+1) = (1 - fuite) x(n) + fuite tanh( W-in [1 ; u(n+1)] + W x(n) )
-y(n)   = W-out [1 ; u(n) ; x(n)]
+x(n+1) = (1 − fuite)·x(n) + fuite·tanh( W_in·[1 ; u(n+1)] + W·x(n) )
+y(n)   = W_out·[1 ; u(n) ; x(n)]
 ```
 
-- `u` est l'entrée, `x` l'état du réservoir, `y` la sortie.
-- `W-in` est tirée uniformément dans [−`echelle-entree`, `echelle-entree`].
-- `W`, le réservoir, n'a qu'une part `creux` de connexions non nulles. Elle est ramenée au **rayon spectral**
-  `rayon-spectral`, estimé par itérations de puissance. Un rayon inférieur à 1 fait oublier à l'état sa condition
-  initiale : c'est la **propriété d'écho**. Plus il est proche de 1, plus la mémoire est longue.
-- `W-out` est la seule matrice apprise, par **régression ridge** : W-out = B (A + λI)⁻¹, avec A = Σ z zᵀ, B = Σ y zᵀ
-  et z = [1 ; u ; x]. Le système est résolu par Cholesky. λ est le slot `regularisation`.
+## 2. Le flux des données dans le temps
 
-`net` vaut `(W-in W W-out)`. Les calculs sont en double précision.
+![Flux des données dans un echo state network : entrée, réservoir, sortie à trois instants successifs](../img/esn-flux.svg)
 
-## Construire, apprendre, jouer
+Les colonnes sont les instants, de gauche à droite. À chaque pas, deux flèches arrivent dans le réservoir : l'entrée `u(n)` par `W_in`, et l'état précédent `x(n−1)` par `W` (flèche horizontale). C'est cette seconde flèche qui donne sa mémoire au réseau. La sortie `y(n)` est lue sur l'état par `W_out`, la seule matrice apprise (en vert).
+
+## 3. Comment `u(n)` et `y(n)` sont reliés au réservoir
+
+**Entrée vers réservoir.** `u(n)` est relié à chaque neurone du réservoir par `W_in`, une matrice `taille × (1 + in-size)` : la première colonne est le biais, car on injecte `[1 ; u(n)]`. Les poids sont tirés uniformément dans `[−echelle-entree, echelle-entree]` et ne changent plus. Chaque neurone reçoit ainsi sa propre combinaison de l'entrée, qui s'ajoute à ce que lui envoient les autres neurones par `W`.
+
+**Réservoir vers sortie.** `y(n)` est une lecture linéaire de `[1 ; u(n) ; x(n)]` : chaque neurone du réservoir est relié à chaque sortie par un poids de `W_out`. Le vecteur lu contient aussi le biais et l'entrée `u(n)` elle-même, d'où une connexion directe de l'entrée vers la sortie (terme linéaire qui court-circuite le réservoir). Le schéma ne la dessine pas.
+
+**Pas de retour de la sortie vers le réservoir.** La classe n'a pas de matrice `W_back` (retour de `y` vers le réservoir, prévu par Jaeger 2001 et non implémenté). En mode `generer` (boucle fermée), `y(n)` est réinjecté comme entrée suivante `u(n+1)` et repasse donc par `W_in`.
+
+## 4. La fuite (`fuite`, *leaking rate*)
+
+La fuite α, entre 0 et 1, règle la vitesse à laquelle chaque neurone oublie son état précédent : il garde la fraction `(1−α)` de son ancienne valeur et prend la fraction `α` de la nouvelle.
+
+- **α = 1** (valeur par défaut) : pas de fuite. L'état est entièrement remplacé à chaque pas, le réservoir réagit vite et sa mémoire ne vient que des connexions récurrentes `W`.
+- **α petit** (0,1 à 0,3) : l'état évolue lentement. Chaque neurone est un filtre passe-bas, qui lisse l'entrée et garde sa trace pendant environ `1/α` pas.
+
+On choisit α selon l'échelle de temps du signal. Un signal lent ou échantillonné finement (audio, capteurs, geste) demande une fuite faible, pour que le réservoir ne suive pas le bruit d'un pas à l'autre. Pour une suite d'événements où chaque pas est une note, `α = 1` convient en général.
+
+La fuite agit aussi sur la stabilité : la matrice effective du réservoir est `(1−α)·I + α·W`, donc réduire α rend la dynamique plus calme, ce qui aide parfois en boucle fermée.
+
+C'est le même principe que la trace synaptique de la fiche *Bioinspired Crossmodal Tactile Sensory Nerve* : une fuite appliquée à chaque neurone du réservoir.
+
+## 5. Les paramètres
+
+| Paramètre | Défaut | Rôle |
+|---|---|---|
+| `:taille` | 100 | nombre de neurones du réservoir |
+| `:rayon-spectral` | 0.9 | rayon spectral voulu de `W` : règle la durée de la mémoire (≤ 1 pour que l'état oublie sa condition initiale, c'est l'« écho ») |
+| `:creux` | 0.1 | part de connexions non nulles de `W` |
+| `:fuite` | 1.0 | taux de fuite, voir section 4 |
+| `:echelle-entree` | 1.0 | amplitude de `W_in` |
+| `:regularisation` | 1d-6 | terme ridge ajouté à la diagonale |
+| `:lavage` | 0 | nombre de premiers pas de chaque séquence écartés de la régression |
+
+## 6. Utilisation
 
 ```lisp
 (make-esn mon-esn 1 1 :taille 200 :rayon-spectral .95 :lavage 100)
 
-(train-esn mon-esn entrees buts :verbose t)   ; listes de séquences, une trame = une liste de nombres
-(run-esn mon-esn :in '(0.3))                  ; un pas ; la prédiction est dans (output mon-esn)
-(generer mon-esn 100 :amorce amorce)          ; boucle fermée : la sortie redevient l'entrée
+;; entrées et buts : listes de séquences, chacune une liste de trames (listes de nombres)
+(train-esn mon-esn entrees buts :verbose t)   ; l'état est remis à zéro avant chaque séquence
+
+(run-esn mon-esn :in (list 0.3))              ; un pas ; la lecture est dans (output mon-esn)
+
+(generer mon-esn 100 :amorce (list (list 0.3)))   ; boucle fermée, exige out-size = in-size
 ```
 
-Comme pour les autres architectures de neuromuse, `learn` fait **un pas** sur `(input self)` et `(goal self)`, et rend
-le réseau. Mais ici, un pas ne touche pas à `W-out`. Il fait avancer le réservoir et **accumule** A et B ; c'est
-`resoudre` qui calcule ensuite `W-out` et met l'erreur d'apprentissage (racine de l'erreur quadratique moyenne) dans
-`current-error`. `train-esn` enchaîne le tout : il appelle `clear`, puis, pour chaque séquence, `vider-etat` suivi
-d'un `learn` par trame, et enfin `resoudre`.
+Conventions de la bibliothèque : `learn` fait un pas et accumule les statistiques de la régression, `resoudre` en tire `W_out` et met l'erreur d'apprentissage dans `(current-error self)`. Les accumulateurs sont une mémoire temporaire, non sauvegardée, et les données restent hors du réseau. Comme les `make-mlp`, `make-esn` renvoie le code qui construit l'instance.
 
-| Slot | Défaut | Rôle |
-|---|---|---|
-| `taille` | 100 | nombre de neurones du réservoir |
-| `rayon-spectral` | 0,9 | rayon spectral de W : la durée de la mémoire |
-| `creux` | 0,1 | part de connexions non nulles de W |
-| `fuite` | 1,0 | taux de fuite : 1 = pas de fuite, plus petit = état plus lent |
-| `echelle-entree` | 1,0 | amplitude de W-in |
-| `regularisation` | 10⁻⁶ | λ de la régression ridge |
-| `lavage` | 0 | premiers pas de chaque séquence écartés de la régression, le temps que l'état oublie son départ |
+## 7. L'exemple de la double sinusoïde
 
-D'autres fonctions sont utiles :
-- `vider-etat` remet l'état à zéro, ou à un vecteur donné, entre deux séquences indépendantes ; il garde les poids.
-- `clear` oublie en plus les statistiques accumulées.
-- `generer` exige autant de sorties que d'entrées.
-
-## Un exemple mesuré
-
-`examples/esn-mso.lisp` prédit une somme de deux sinusoïdes de fréquences incommensurables, sin(0,2 n) + sin(0,311 n).
-C'est le *multiple superimposed oscillators* des démonstrations de Jaeger. Le réservoir a 200 neurones, l'apprentissage
-dure 2000 pas, dont 100 de lavage, et le test 500 pas.
+`examples/esn-mso.lisp` : `mso(n) = sin(0.2 n) + sin(0.311 n)`, prédiction à un pas, puis génération libre.
 
 ```lisp
 (load "examples/esn-mso.lisp")
-(esn-mso-demo)                 ; graine 1, rayon spectral 0,95
-(esn-mso-demo :rayon 0.5)
+(esn-mso-demo)    ; &key taille 200, rayon .95, pas 2000, essai 500, graine 1, regularisation 1d-6
 ```
 
-La NRMSE est l'erreur divisée par l'écart type du signal. Pour comparaison, la prédiction naïve y(n+1) = y(n) donne
-une NRMSE de 0,262.
+Résultats (200 neurones, 2000 pas, graine 1) :
 
-| Réglage | NRMSE à un pas | Boucle fermée, erreur au pas 10 | au pas 30 | au pas 100 |
-|---|---|---|---|---|
-| rayon 0,95, graine 1 | 0,0007 | 0,037 | 0,34 | 0,87 |
-| rayon 0,95, graine 2 | 0,0006 | 0,046 | 0,27 | 0,26 |
-| rayon 0,5, graine 1 | 0,0003 | 0,006 | 0,030 | 0,002 |
+| Mesure | Valeur |
+|---|---|
+| erreur d'apprentissage | 0.00052 |
+| prédiction à un pas, NRMSE | 0.0007 (prédiction naïve « même valeur » : 0.2621) |
+| boucle fermée, erreur absolue au pas 1 / 10 / 30 / 100 | 0.0002 / 0.0367 / 0.3410 / 0.8701 |
+| propriété d'écho (deux états initiaux opposés, écart après 200 pas) | ~2e-15 |
 
-La prédiction à un pas est presque exacte. En boucle fermée, l'erreur s'accumule. Sur ces trois essais, le rayon 0,5
-tient mieux que le rayon 0,95 : ce signal demande peu de mémoire. Ce ne sont que trois essais, pas une règle.
+Deux précautions apprises en testant :
 
-La propriété d'écho se vérifie : partis de deux états opposés (tout à 1, tout à −1), sous la même entrée, les deux
-réservoirs ne diffèrent plus que de 10⁻¹⁵ après 200 pas. L'exemple tourne en environ une seconde.
+- Le test doit commencer par un échauffement de l'état (200 pas ici). Sans lui, l'erreur de test est dix fois plus forte que l'erreur d'apprentissage, simplement parce que le réservoir démarre à zéro.
+- En boucle fermée, la régularisation compte. Avec `1d-8`, la génération diverge sur certaines graines (jusqu'à 8.8e10) ; avec `1d-6`, sur cinq graines, aucune divergence. D'où la valeur par défaut.
 
-## Ce qui n'est pas fait
+## 8. Ce qui n'est pas fait
 
-- `save`, une vue dans la fenêtre graphique, les serveurs UDP/OSC.
-- Le retour de la sortie vers le réservoir, la matrice W-back de Jaeger 2001.
-- Une lecture sur des états d'ordre 2 (x²).
-- Un sous-test dans `tests/neuromuse.lisp`.
+`save`, la vue GUI, les serveurs UDP/OSC, le retour de la sortie vers le réservoir (`W_back`), la lecture sur des états d'ordre 2. Pas de test dans `tests/neuromuse.lisp`.
 
-## Références
+## 9. Références
 
-- H. Jaeger, *The "echo state" approach to analysing and training recurrent neural networks*, GMD Report 148, 2001.
-- H. Jaeger, *Tutorial on training recurrent neural networks, covering BPPT, RTRL, EKF and the "echo state network"
-  approach*, GMD Report 159, 2002.
-- H. Jaeger et H. Haas, « Harnessing nonlinearity: predicting chaotic systems and saving energy in wireless
-  communication », *Science* 304, 2004.
-- M. Lukoševičius, « A practical guide to applying echo state networks », in *Neural Networks: Tricks of the Trade*,
-  2ᵉ éd., Springer, 2012.
+- Jaeger H., *The "echo state" approach to analysing and training recurrent neural networks*, GMD Report 148, 2001.
+- Jaeger H., *Tutorial on training recurrent neural networks, covering BPPT, RTRL, EKF and the "echo state network" approach*, GMD Report 159, 2002.
+- Jaeger H. & Haas H., *Harnessing nonlinearity: predicting chaotic systems and saving energy in wireless communication*, Science 304, 2004.
+- Dans ce dépôt : [mlp-recurrents.md](mlp-recurrents.md) (les réseaux récurrents appris par rétropropagation, avec lesquels `esn` contraste).
