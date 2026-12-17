@@ -294,7 +294,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
-  input and the neuron's (noise-jittered, cf. `temp`) weights through `neuron-distance` — the one
+  input and the neuron's (noise-jittered, cf. `net-temp`, or `temp` for old pieces) weights through `neuron-distance` — the one
   place `find-winner` and `learn` measure input/neuron mismatch. Default `'euclidian`, i.e. the usual
   Kohonen d(x, w). Until 2026 `find-winner` compared the input to the neuron's *activation* x*w
   instead; that historical distance is now an ordinary function, `neuromuse-distance` (`maths.lisp`),
@@ -545,7 +545,18 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `euclidian`'s topology keywords (for a SOM's `grid-distance`; formulas in their docstrings), `hex-position`/
   `hex-steps`, `check-error` (returns a single summed error value, not
   a list), `compare-vectors`.
-- `noise` (replaces the old `noiser`) — random perturbation of a number/list/vector/`neuron`/`ann`;
+- Noise settings (Dec. 17, 2026; doc/bruit.md): `net-temp` = noise on the connections, drawn at each step without
+  changing the learnt weights; `temp` = noise on the outputs, with one law per family (replacement by a random value
+  with probability p for bounded outputs, `remplacer-au-hasard`; Boltzmann temperature for `hopfield-boltzmann`;
+  additive Gaussian for the `esn`'s linear readout). Now read by the Hopfield family and `auto-assoc` (`poids-rappel`
+  = `bruiter-connexions` of the net: only non-zero weights, so no connection is created; `hopfield-continu` draws once
+  per relaxation; `hopfield-moderne` noises its stored patterns), `esn` (W-in, existing W connections, W-out, at each
+  `run-esn` and `learn`), `rsom`, and `neocognitron` (`temp`). The `som` reads `net-temp` (+-p, `bruit-synapse-som`);
+  when it is 0, its historical `temp` noise (+-temp/2, same draws) still applies, so old pieces replay bit for bit;
+  `rosom` unchanged (`temp-som`, `temp-rosom`). At 0 nothing is drawn: checked bit for bit before/after on every
+  touched class, and by the `bruit` subtest.
+- `noise` (replaces the old `noiser`) — random perturbation of a number/list/vector/array/`neuron`/`ann` (arrays since
+  Dec. 17, 2026: a copy, float element type kept);
   `mlp`'s `learn`/`run-mlp` call it on the net via `net-temp` to add weight jitter.
 - Gotcha: `ANN`'s `learn-fact` slot defaults to `0.0`, and `make-MLP`/`make-rMLP` don't override it — a
   freshly-constructed net won't learn anything from `learn` until you `(setf (learn-fact net)

@@ -50,6 +50,10 @@ C'est le même principe que la trace synaptique de la fiche *Bioinspired Crossmo
 | `:regularisation` | 1d-6 | terme ridge ajouté à la diagonale |
 | `:lavage` | 0 | nombre de premiers pas de chaque séquence écartés de la régression |
 
+Le bruit se règle comme pour les autres réseaux ([bruit.md](bruit.md)) : `net-temp` bruite, à chaque pas de `run-esn`
+et de `learn`, les poids de `W_in`, les connexions existantes de `W` et les poids de `W_out` (tirage uniforme entre
+−p et +p, pour ce pas seulement) ; `temp` ajoute à chaque sortie un bruit gaussien d'écart type p. Nuls par défaut.
+
 ## 6. Utilisation
 
 ```lisp
@@ -90,7 +94,7 @@ Deux précautions apprises en testant :
 
 ## 8. Ce qui n'est pas fait
 
-`save`, la vue GUI, les serveurs UDP/OSC, le retour de la sortie vers le réservoir (`W_back`), la lecture sur des états d'ordre 2. Pas de test dans `tests/neuromuse.lisp`.
+`save`, la vue GUI, les serveurs UDP/OSC, le retour de la sortie vers le réservoir (`W_back`), la lecture sur des états d'ordre 2. Pas de sous-test propre dans `tests/neuromuse.lisp` : le sous-test « bruit » n'en vérifie que le bruit.
 
 ## 9. Références
 

@@ -194,20 +194,27 @@ levee."
 neurone), recue ~D." self expected (length input))))
   self)
 
+(defun bruit-synapse-som (ann)
+  "Un tirage du bruit d'une synapse de la som ANN (doc/bruit.md) : uniforme entre
+-NET-TEMP et +NET-TEMP si NET-TEMP n'est pas nul ; sinon, pour les pieces
+anciennes, le bruit historique de TEMP, uniforme entre -TEMP/2 et +TEMP/2 (memes
+tirages qu'avant) ; 0 sans tirage si les deux sont nuls."
+  (let ((nt (net-temp ann)) (temp (or (temp ann) 0.0)))
+    (if (and nt (plusp nt))
+        (* nt (- (random 2.0) 1))
+        (- (/ temp 2) (if (zerop temp) 0 (random temp))))))
+
 (defmethod activation ((ann som) &key (n nil))
   (let ((input (input ann))  ;; descendre la variable au niveau neuron
-	(temp (temp ann))
 	(net (net ann)))
     (check-shape ann :input input)
-    (when (not temp) (setf temp .0))
     (if n
         (setf (output (nth n net))
               (let ((nnt (nth n net)))
                 (loop for k from 0 to (1- (length input))
                       collect
                       (+ (* (elt input k) (cadr (nth k (net nnt))))
-                         (- (/ temp 2)
-                            (if (zerop temp) 0 (random temp)))))))
+                         (bruit-synapse-som ann)))))
 	(loop for n from 0 to (1- (length net))
 	      collect
 	      (activation ann :n n)))))
@@ -242,20 +249,19 @@ neurone N -- seul endroit ou FIND-WINNER et LEARN mesurent l'ecart entre
 l'entree et un neurone. En un seul passage sur les synapses, range aussi dans
 (OUTPUT neurone) son activation entree*poids, exactement comme ACTIVATION :
 c'est ce que lit le visualiseur (gui.lisp) et TRACE-ACTIVATION
-(read-write.lisp), quelle que soit la distance choisie. Le bruit de (TEMP ANN)
-est tire une fois par composante, comme avant, et ajoute a la fois a
-l'activation et aux poids compares a l'entree. Les poids eux-memes, sans
+(read-write.lisp), quelle que soit la distance choisie. Le bruit des synapses
+(BRUIT-SYNAPSE-SOM : NET-TEMP, ou TEMP pour les pieces anciennes) est tire une
+fois par composante, comme avant, et ajoute a la fois a l'activation et aux
+poids compares a l'entree. Les poids eux-memes, sans
 bruit, se lisent avec WEIGHTS."
   (let* ((input (entree-comparee ann))   ; (INPUT ANN), ou sa trace (STDP :COMPARER :TRACE)
-	 (temp (or (temp ann) 0.0))
 	 (nnt (nth n (net ann)))
 	 (compared '())
 	 (activ '()))
     (loop for synapse in (net nnt)
 	  for k from 0 below (length input)
 	  do (let ((w (cadr synapse))
-		   (noise (- (/ temp 2)
-			     (if (zerop temp) 0 (random temp)))))
+		   (noise (bruit-synapse-som ann)))
 	       (push (+ (* (elt input k) w) noise) activ)
 	       (push (+ w noise) compared)))
     (setf (output nnt) (nreverse activ))

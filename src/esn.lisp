@@ -23,6 +23,13 @@
 ;;;;   - GENERER fait tourner le reseau en boucle fermee (sa sortie devient son
 ;;;;     entree) : prediction libre d'une serie.
 ;;;;
+;;;;   - Bruit (doc/bruit.md), a chaque pas de RUN-ESN et de LEARN : NET-TEMP
+;;;;     sur les connexions (chaque poids de W-IN, chaque connexion existante de W,
+;;;;     et W-OUT a la lecture, recoit un tirage uniforme entre -NET-TEMP et
+;;;;     +NET-TEMP, pour ce pas seulement) ; TEMP sur la sortie (chaque valeur lue
+;;;;     recoit un bruit gaussien d'ecart type TEMP : la lecture est lineaire).
+;;;;     Nuls par defaut : rien n'est tire.
+;;;;
 ;;;; Non fait : SAVE, vue GUI, serveurs UDP/OSC, retour de la sortie vers le
 ;;;; reservoir (W-back de Jaeger 2001), lecture sur des etats d'ordre 2.
 
@@ -175,25 +182,35 @@ les poids (W-IN, W, et W-OUT)."
           (epoch self) 0))
   self)
 
+(defun esn-bruit (self)
+  "L'amplitude du bruit des connexions, NET-TEMP, en double ; 0 si nul ou NIL."
+  (let ((p (net-temp self)))
+    (if (and p (plusp p)) (coerce p 'double-float) 0d0)))
+
 (defun esn-avancer (self entree)
-  "Un pas du reservoir sur ENTREE (liste ou vecteur de IN-SIZE nombres)."
+  "Un pas du reservoir sur ENTREE (liste ou vecteur de IN-SIZE nombres). Avec
+NET-TEMP, chaque poids de W-IN et chaque connexion de W recoit, pour ce pas, un
+tirage uniforme entre -NET-TEMP et +NET-TEMP."
   (let* ((n (taille self))
          (x (etat-reservoir self))
          (win (w-in self))
          (res (w-res self))
          (a (coerce (fuite self) 'double-float))
+         (b (esn-bruit self))
          (nouveau (make-array n :element-type 'double-float)))
-    (declare (type esn-vecteur x nouveau) (type esn-matrice win) (type double-float a))
-    (dotimes (i n)
-      (let ((s (aref win i 0)))
+    (declare (type esn-vecteur x nouveau) (type esn-matrice win) (type double-float a b))
+    (flet ((w (p) (declare (type double-float p))
+             (if (zerop b) p (+ p (* b (- (random 2d0) 1d0))))))
+     (dotimes (i n)
+      (let ((s (w (aref win i 0))))
         (declare (type double-float s))
         (loop for k from 0 below (in-size self)
-              do (incf s (* (aref win i (1+ k)) (coerce (elt entree k) 'double-float))))
+              do (incf s (* (w (aref win i (1+ k))) (coerce (elt entree k) 'double-float))))
         (let ((ligne (aref res i)))
           (loop for j across (the (simple-array fixnum (*)) (car ligne))
                 for p across (the esn-vecteur (cdr ligne))
-                do (incf s (* p (aref x j)))))
-        (setf (aref nouveau i) (+ (* (- 1d0 a) (aref x i)) (* a (tanh s))))))
+                do (incf s (* (w p) (aref x j)))))
+        (setf (aref nouveau i) (+ (* (- 1d0 a) (aref x i)) (* a (tanh s)))))))
     (setf (etat-reservoir self) nouveau)
     (incf (pas self))
     nouveau))
@@ -209,14 +226,21 @@ les poids (W-IN, W, et W-OUT)."
     z))
 
 (defun esn-lire (self z)
-  "W-OUT . Z, en liste."
-  (let ((wo (w-out self)) (d (esn-dimension self)))
-    (declare (type esn-matrice wo) (type esn-vecteur z))
+  "W-OUT . Z, en liste. Avec NET-TEMP, chaque poids de W-OUT recoit pour ce pas
+un tirage uniforme entre -NET-TEMP et +NET-TEMP ; avec TEMP, chaque valeur lue un
+bruit gaussien d'ecart type TEMP."
+  (let ((wo (w-out self)) (d (esn-dimension self)) (b (esn-bruit self))
+        (temp (temp self)))
+    (declare (type esn-matrice wo) (type esn-vecteur z) (type double-float b))
     (loop for k from 0 below (out-size self)
           collect (let ((s 0d0))
                     (declare (type double-float s))
-                    (dotimes (j d) (incf s (* (aref wo k j) (aref z j))))
-                    s))))
+                    (if (zerop b)
+                        (dotimes (j d) (incf s (* (aref wo k j) (aref z j))))
+                        (dotimes (j d) (incf s (* (+ (aref wo k j) (* b (- (random 2d0) 1d0))) (aref z j)))))
+                    (if (and temp (plusp temp))
+                        (+ s (* (coerce temp 'double-float) (tirage-normal)))
+                        s)))))
 
 (defgeneric run-esn (self &key in)
   (:documentation "Fait avancer le reservoir d'un pas sur IN (defaut (INPUT SELF)) et met la lecture dans (OUTPUT SELF). Rend SELF."))

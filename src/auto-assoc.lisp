@@ -115,16 +115,20 @@ par defaut (input self) (FIX : le code de 2001, RUN-AA, utilisait
 ci-dessus). Ecrit et renvoie (output self), comme
 RUN-MLP/RUN-PERCEPTRON/RUN-HOPFIELD -- mais ici une LISTE (comme
 (output mlp)), pas un vecteur (RUN-HOPFIELD renvoie un vecteur ; meme
-asymetrie qu'en 2001, non harmonisee ici)."
+asymetrie qu'en 2001, non harmonisee ici). Bruit (doc/bruit.md) : NET-TEMP sur
+les connexions (POIDS-RAPPEL, hopfield.lisp), TEMP sur la sortie (chaque cellule
+remplacee, avec la probabilite TEMP, par une valeur au hasard entre -1 et 1, le
+domaine de TANH)."
   (check-shape self :input (or in (input self)))
   (let ((input (or in (input self)))
+        (net (poids-rappel self))
         (answer (list)))
     (dotimes (i (length input))
       (let ((temp (list)))
         (dotimes (j (length input))
-          (push (* (aref (net self) i j) (elt input j)) temp))
+          (push (* (aref net i j) (elt input j)) temp))
         (push (funcall fct (apply #'+ temp)) answer)))
-    (setf (output self) (nreverse answer))))
+    (setf (output self) (remplacer-au-hasard (nreverse answer) (temp self) (lambda () (- (random 2.0) 1))))))
 
 ;;; exemple (cf. le #| |# original en 2001, legacy/neuromuse-2001-concert) :
 ;(make-auto-assoc aa-test 9)

@@ -298,6 +298,45 @@ architecture de src/."))
 (defmethod noise ((data ann) (p number))
   (if (zerop p) (net data) (noise (net data) p)))
 
+;;; Bruit pour les classes dont les poids ne sont pas des listes (dec. 2026,
+;;; doc/bruit.md) : NET-TEMP est le bruit des connexions, TEMP celui des sorties.
+
+(defmethod noise ((data array) (p float))
+  "Tableau de rang 2 ou plus : une copie dont chaque element recoit le bruit de
+NOISE (uniforme entre -P et +P). Garde le type des elements s'il est flottant
+(un tableau de DOUBLE-FLOAT reste en double)."
+  (if (zerop p)
+      data
+      (let* ((type (if (subtypep (array-element-type data) 'float) (array-element-type data) t))
+             (copie (make-array (array-dimensions data) :element-type type)))
+        (dotimes (k (array-total-size data) copie)
+          (setf (row-major-aref copie k) (coerce (noise (row-major-aref data k) p) type))))))
+
+(defun bruiter-connexions (data p)
+  "Comme NOISE sur un tableau, mais seules les connexions existantes (les poids
+non nuls) recoivent le bruit : un poids nul reste nul, le bruit ne cree pas de
+connexion (HOPFIELD-CREUX, la diagonale des Hopfield). P nul ou NIL : DATA
+lui-meme, sans tirage."
+  (if (or (null p) (zerop p))
+      data
+      (let* ((p (float p))
+             (type (if (subtypep (array-element-type data) 'float) (array-element-type data) t))
+             (copie (make-array (array-dimensions data) :element-type type)))
+        (dotimes (k (array-total-size data) copie)
+          (let ((w (row-major-aref data k)))
+            (setf (row-major-aref copie k) (coerce (if (zerop w) w (noise w p)) type)))))))
+
+(defun remplacer-au-hasard (valeurs temp tirage)
+  "Temperature de sortie : chaque valeur de VALEURS (liste ou vecteur) est
+remplacee, avec la probabilite TEMP, par (FUNCALL TIRAGE) -- la loi de LOGISTIC
+:TEMP (RUN-MLP), du transformer et du lenet, pour les classes dont la sortie ne
+passe pas par LOGISTIC. TEMP nul ou NIL : VALEURS lui-meme, sans tirage."
+  (if (and temp (plusp temp))
+      (map (if (listp valeurs) 'list 'vector)
+           (lambda (v) (if (< (random 1.0) temp) (funcall tirage) v))
+           valeurs)
+      valeurs))
+
 (defgeneric inhibit-synaps (matrix from &optional to &key factor)
   (:documentation "mettre a jour pour som'."))
 

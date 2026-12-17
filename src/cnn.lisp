@@ -885,8 +885,11 @@ comme chez Fukushima."
 
 (defmethod conclure-sortie ((self neocognitron) carte)
   (let ((positions (carte-positions carte)))
+    ;; temperature de sortie, comme le lenet : chaque reponse est remplacee par
+    ;; du hasard entre 0 et 1 avec la probabilite TEMP (doc/bruit.md)
     (setf (outputs self) positions
-          (output self) (apply #'mapcar #'max positions))
+          (output self) (remplacer-au-hasard (apply #'mapcar #'max positions) (temp self)
+                                             (lambda () (random 1.0))))
     (output self)))
 
 (defmethod run-neocognitron ((self neocognitron) &key in)

@@ -37,6 +37,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 |---|---|---|---|---|
 | [dynamique-information.md](dynamique-information.md) | *Dynamique de l'information* : surprise, uncertainty and predictive information of a sequence or of a playing network, after Abdallah & Plumbley (2009) | FR | 2026-12-04 | 2026-12-16 |
 | [info-etat.md](info-etat.md) | *Mesurer l'état d'un réseau à chaque pas* : the `info` slots of every network (binary entropy, spread, activity and saturation of each layer, recorded at each `run` and `learn`), for the agent that embeds it | FR | 2026-12-16 | 2026-12-16 |
+| [bruit.md](bruit.md) | *Le bruit* : `net-temp` (noise on the connections) and `temp` (noise on the outputs), what each network class does with them, and the December 2026 changes (Hopfield family, `auto-assoc`, `esn`, `rsom`, `neocognitron`; the `som` now reads `net-temp`) | FR | 2026-12-17 | 2026-12-17 |
 | [formats.md](formats.md) | Saving, tracing and visualizing a network (files, Graphviz) | EN | 2026-10-11 | 2026-10-11 |
 | [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
 | [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: in case of need, freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |

@@ -185,10 +185,21 @@ SELF, comme tout LEARN."
     (setf (epoch self) (1+ (epoch self)))
     (values self)))
 
+(defun poids-rappel (self)
+  "Les poids d'un rappel de SELF (memoire associative) : (NET SELF) lui-meme si
+NET-TEMP est nul, sinon une copie dont chaque connexion existante (poids non nul)
+recoit un bruit uniforme entre -NET-TEMP et +NET-TEMP, tire a chaque appel (cf.
+BRUITER-CONNEXIONS ; doc/bruit.md). Les poids appris ne changent pas."
+  (bruiter-connexions (net self) (net-temp self)))
+
+(defun bit-au-hasard () (random 2))
+
 (defmethod run-hopfield ((self hopfield) &key in)
   "Rappel a seuil binaire : pour chaque cellule i, (binary (sum_j NET[j][i]
 * IN[j])) -- IN par defaut (input self). Ecrit et renvoie (output self),
-meme convention que RUN-MLP/RUN-PERCEPTRON."
+meme convention que RUN-MLP/RUN-PERCEPTRON. Bruit (doc/bruit.md) : NET-TEMP sur
+les connexions (POIDS-RAPPEL), TEMP sur la sortie (chaque cellule tiree a pile ou
+face avec la probabilite TEMP)."
   (check-shape self :input (or in (input self)))
   ;; IN en vecteur une fois pour toutes : lu par ELT dans la double boucle, une
   ;; liste (celle que BIPOLAIRE rend pour HOPFIELD-CREUX et ses sous-classes)
@@ -198,7 +209,7 @@ meme convention que RUN-MLP/RUN-PERCEPTRON."
   ;; memes flottants, au bit pres.
   (let* ((input (coerce (or in (input self)) 'vector))
          (n (length input))
-         (tnet (net self))
+         (tnet (poids-rappel self))
          (v (list)))
     (dotimes (i n)
       (push (binary (let ((s 0))
@@ -206,7 +217,7 @@ meme convention que RUN-MLP/RUN-PERCEPTRON."
                             do (setf s (+ s (* (aref tnet j i) (aref input j)))))
                       s))
             v))
-    (setf (output self) (coerce (nreverse v) 'vector))))
+    (setf (output self) (remplacer-au-hasard (coerce (nreverse v) 'vector) (temp self) #'bit-au-hasard))))
 
 ;;; ------------------------------------------------------------------
 ;;; HOPFIELD-CREUX : regle du perceptron, connexions clairsemees « petit monde »
@@ -398,12 +409,18 @@ Ramsauer et al. 2021) : le rappel est une couche d'attention sur les motifs."))
     (setf (output self)
           (if (null (motifs self))
               (coerce in 'vector)
-              (let ((p (poids-motifs self in)))
-                (coerce (apply #'mapcar
-                               (lambda (&rest colonne)
-                                 (binary (loop for pm in p for xi in colonne sum (* pm xi))))
-                               (motifs self))
-                        'vector))))))
+              ;; NET-TEMP : les motifs gardes sont les poids de cette couche
+              ;; d'attention, bruites a chaque appel (doc/bruit.md)
+              (let* ((motifs (if (plusp (net-temp self)) (noise (motifs self) (net-temp self)) (motifs self)))
+                     (x (bipolaire in))
+                     (p (softmax (mapcar (lambda (m) (* (beta self) (dot-product m x))) motifs))))
+                (remplacer-au-hasard
+                 (coerce (apply #'mapcar
+                                (lambda (&rest colonne)
+                                  (binary (loop for pm in p for xi in colonne sum (* pm xi))))
+                                motifs)
+                         'vector)
+                 (temp self) #'bit-au-hasard))))))
 
 (defmethod edges ((self hopfield-moderne))
   "Les poids de Hebb equivalents, somme_mu x_mu,i x_mu,j / N (un arc par paire,
@@ -497,7 +514,7 @@ SELF). Rend un vecteur 0/1."
   (let* ((in (or in (input self)))
          (s (coerce (bipolaire in) 'vector))
          (n (in-size self))
-         (net (net self))
+         (net (poids-rappel self))
          (temp (or (temp self) 0)))
     (check-shape self :input in)
     (dolist (i (let ((ordre (loop for i below n collect i)))
@@ -577,9 +594,10 @@ motifs continus appris comme points fixes par une regle delta (WIDROW-HOFF)."))
   "g(h) : LOGISTIC de pente GAIN (h borne pour eviter le debordement de exp)."
   (logistic (max -50 (min 50 (* (gain self) h)))))
 
-(defun champs-continus (self v)
-  "Les champs locaux h_i = somme_j NET[j][i] v_j + BIAIS_i, pour l'etat V (liste)."
-  (let ((net (net self)) (n (in-size self)))
+(defun champs-continus (self v &optional (net (net self)))
+  "Les champs locaux h_i = somme_j NET[j][i] v_j + BIAIS_i, pour l'etat V (liste) ;
+NET les poids (par defaut ceux de SELF, sans bruit)."
+  (let ((n (in-size self)))
     (loop for i below n
           for b in (biais self)
           collect (+ b (loop for j below n for vj in v
@@ -611,16 +629,20 @@ le motif doit devenir un point fixe. Renvoie SELF."
 (defmethod run-hopfield ((self hopfield-continu) &key in)
   "Rappel : la dynamique continue depuis IN (valeurs entre 0 et 1), jusqu'a un
 point fixe (TOLERANCE) ou ITERATIONS pas. Rend l'etat final (vecteur) et le
-nombre de pas."
-  (let ((v (coerce (or in (input self)) 'list)))
+nombre de pas. Bruit (doc/bruit.md) : NET-TEMP sur les connexions, tire une fois
+pour toute la relaxation ; TEMP sur l'etat final (chaque cellule remplacee, avec
+la probabilite TEMP, par une valeur au hasard entre 0 et 1)."
+  (let ((v (coerce (or in (input self)) 'list))
+        (net (poids-rappel self)))
     (check-shape self :input v)
     (let ((k (dotimes (k (iterations self) (iterations self))
-               (let* ((cible (mapcar (lambda (h) (sortie-continue self h)) (champs-continus self v)))
+               (let* ((cible (mapcar (lambda (h) (sortie-continue self h)) (champs-continus self v net)))
                       (suivant (mapcar (lambda (vi gi) (+ vi (* (pas-temps self) (- gi vi)))) v cible))
                       (ecart (reduce #'max (mapcar (lambda (a b) (abs (- a b))) suivant v))))
                  (setf v suivant)
                  (when (< ecart (tolerance self)) (return (1+ k)))))))
-      (values (setf (output self) (coerce v 'vector)) k))))
+      (values (setf (output self) (remplacer-au-hasard (coerce v 'vector) (temp self) (lambda () (random 1.0))))
+              k))))
 
 (defmethod rappeler ((self hopfield-continu) motif &key pas)
   "Pour un reseau continu, RUN-HOPFIELD va deja jusqu'au point fixe."

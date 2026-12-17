@@ -77,12 +77,14 @@ memoire. 0.8 : l'optimum de Koskela et al. pour distinguer des paires.")
 (defun rsom-avancer (self)
   "Calcule les y_i du pas en cours (equation 9) et les range dans ECARTS-INTEGRES.
 Apres un (SETF INPUT), la base est le pas precedent ; sinon le meme pas est
-recalcule depuis la meme base."
+recalcule depuis la meme base. Avec NET-TEMP, chaque poids recoit, pour ce
+calcul, un bruit uniforme entre -NET-TEMP et +NET-TEMP (doc/bruit.md)."
   (when (nouvelle-entree self)
     (setf (ecarts-avant self) (ecarts-integres self)
           (nouvelle-entree self) nil))
   (let ((a (fuite self))
-        (x (input self)))
+        (x (input self))
+        (b (float (or (net-temp self) 0.0))))
     (setf (ecarts-integres self)
           (loop for nr in (net self)
                 for avant = (ecarts-avant self) then (rest avant)
@@ -90,7 +92,7 @@ recalcule depuis la meme base."
                           (loop for syn in (net nr)
                                 for i from 0
                                 collect (+ (* (- 1 a) (if y0 (pop y0) 0.0))
-                                           (* a (- (elt x i) (cadr syn))))))))))
+                                           (* a (- (elt x i) (noise (cadr syn) b))))))))))
 
 (defmethod find-winner ((ann rsom) &key (inf #'<) (equality #'=))
   "(neurone |y|) : la cellule de plus petit |y_i| (equation 11), au hasard entre
