@@ -28,7 +28,7 @@ Dates are those of the git history: *online since* is the first commit of the do
 | [SOM-exemples.md](SOM-exemples.md) | Self-organizing maps | EN | 2026-09-30 | 2026-10-05 |
 | [som-distances.md](som-distances.md) | SOM distances, neighbourhood and grid topologies: the October 2026 changes | FR | 2026-10-05 | 2026-10-20 |
 | [auto-assoc-exemples.md](auto-assoc-exemples.md) | Auto-associative memory, and its use on stage in 2001 (*L'Écarlate*) | EN | 2026-10-01 | 2026-10-01 |
-| [rosom-et-rsom.md](rosom-et-rsom.md) | *Cartes auto-organisatrices récurrentes* : the three `rosom` models (`:cirm-2004`, `:kaipainen-2003`, `:kaipainen-1997`) and the `rsom`, what changes from one to the other, the December 2026 fixes, measurements, and what remains to do | FR | 2026-12-12 | 2026-12-12 |
+| [rosom-et-rsom.md](rosom-et-rsom.md) | *Cartes auto-organisatrices récurrentes* : the three `rosom` models (`:cirm-2004`, `:kaipainen-2003`, `:kaipainen-1997`) and the `rsom`, what changes from one to the other, the December 2026 fixes, measurements, and what remains to do | FR | 2026-12-12 | 2026-12-17 |
 | [memoires-associatives.md](memoires-associatives.md) | *Mémoires associatives* : `auto-assoc`, Hopfield and five new variants (sparse, sequence, modern, Boltzmann, continuous), their common parent class, and how a continuous Hopfield is trained | FR | 2026-12-04 | 2026-12-04 |
 
 ## Input, output, real time
@@ -36,10 +36,10 @@ Dates are those of the git history: *online since* is the first commit of the do
 | Document | What it is | Lang. | Online since | Last update |
 |---|---|---|---|---|
 | [dynamique-information.md](dynamique-information.md) | *Dynamique de l'information* : surprise, uncertainty and predictive information of a sequence or of a playing network, after Abdallah & Plumbley (2009) | FR | 2026-12-04 | 2026-12-16 |
-| [info-etat.md](info-etat.md) | *Mesurer l'état d'un réseau à chaque pas* : the `info` slots of every network (binary entropy, spread, activity and saturation of each layer, recorded at each `run` and `learn`), for the agent that embeds it | FR | 2026-12-16 | 2026-12-16 |
-| [bruit.md](bruit.md) | *Le bruit* : `net-temp` (noise on the connections) and `temp` (noise on the outputs), what each network class does with them, and the December 2026 changes (Hopfield family, `auto-assoc`, `esn`, `rsom`, `neocognitron`; the `som` now reads `net-temp`) | FR | 2026-12-17 | 2026-12-17 |
+| [info-etat.md](info-etat.md) | *Mesurer l'état d'un réseau à chaque pas* : the `info` slots of every network (binary entropy, spread, activity and saturation of each layer, recorded at each `run` and `learn`), for the agent that embeds it | FR | 2026-12-16 |2026-12-17 |
+| [bruit.md](bruit.md) | *Le bruit* : `net-temp` (noise on the connections) and `temp` (noise on the outputs), what each network class does with them, and the December 2026 changes (Hopfield family, `auto-assoc`, `esn`, `rsom`, `neocognitron`; the `som` now reads `net-temp`); `noiser`, which sets on any network or agent the noise settings it reads (REPL or OSC), and `noiser-fct`, a noise programme recomputed at each step (annealing, noise following the error...) | FR | 2026-12-17 | 2026-12-17 |
 | [formats.md](formats.md) | Saving, tracing and visualizing a network (files, Graphviz) | EN | 2026-10-11 | 2026-10-11 |
-| [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-10-20 |
+| [opensoundcontrol.md](opensoundcontrol.md) | Open Sound Control: networks talking to Pd, Max or SuperCollider | EN | 2026-10-20 | 2026-12-17 |
 | [liberer-ports-udp.md](liberer-ports-udp.md) | *Libérer les ports UDP encore ouverts par SBCL*: in case of need, freeing ports held by a Lisp image | FR | 2026-12-04 | 2026-12-04 |
 
 ## Notes

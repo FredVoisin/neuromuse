@@ -68,7 +68,8 @@ Le vecteur des c_k forme le contexte C présenté à la carte de contexte. À ch
    ```
 
    Ici |.| est la distance euclidienne, plus un bruit uniforme de largeur `temp-som` (contenu) ou `temp-rosom`
-   (contexte). Le troisième facteur rend une cellule qui vient de gagner (A = 1) muette au pas suivant.
+   (contexte), réglables comme les autres bruits par `noiser` ([bruit.md](bruit.md)). Le troisième facteur rend une
+   cellule qui vient de gagner (A = 1) muette au pas suivant.
 2. **Gagnant** : la cellule de plus forte réponse. Quand aucune n'est positive, c'est la cellule la plus proche de
    l'entrée sur la carte de contenu. C'est toujours le cas au premier pas, où A = 1 partout.
 3. **Compteurs** (`conteur`) : le gagnant repasse à A = 1, les autres vieillissent d'un pas.
