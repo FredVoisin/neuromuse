@@ -242,15 +242,25 @@ Open issues and PRs welcome. Known items:
 neuromuse was written by Fred Voisin ([ORCID 0000-0002-7879-5304](https://orcid.org/0000-0002-7879-5304)), together with collaborators over the years
 (details in [HISTORY.md](doc/HISTORY.md#key-collaborators)):
 
-- **Robin Meier** — [composer](https://robinmeier.net), Max/MSP specialist, co-author of foundational papers and pieces of code
-- **Arshia Cont** — [real-time music systems researcher](https://forum.ircam.fr/article/metronaut-arshia-cont/) (Ircam, Antescofo); with Robin Meier and Ali Momeni, ported the MLP and SOM to Max/MSP and Pure Data (around 2004)
+- **Robin Meier** — [composer](https://robinmeier.net), Max/MSP specialist, co-author of foundational papers, pieces of code and art works.
+- **Arshia Cont** — [real-time music systems researcher](https://forum.ircam.fr/article/metronaut-arshia-cont/) (Ircam, Antescofo);  LSTM experiments in Pure Data ([Cirm](https://www.cirm-manca.org/), 2004)
 - **Ali Momeni** — [music technology developer](https://alimomeni.net)
 - **John MacCallum** — [composer at CNMAT](https://cnmat.berkeley.edu/node/7608), C and Java implementations of the ROSOM agent (2008)
-- **Cyrille Henry** — [chdh](https://chdh.net); inspiration and some Pd patches
+- **Cyrille Henry** — [chdh](https://chdh.net); inspiration and so small and beautiful Pd patches
 - **Myriam Gourfink** — [choreographer](https://www.myriam-gourfink.com), first major artistic collaborator
-- **Kasper T. Toeplitz** — [composer](https://www.sleazeart.com), co-author of "Taire" and "L'Écarlate"
-- **Jean-Luc Hervé** — [composer](https://jeanlucherve.com), "Effet Lisière" collaboration
+- **Kasper T. Toeplitz** — [composer](https://www.sleazeart.com), co-author of "Taire" (Centre National pour la Danse, 2001) and "L'Écarlate" ([Ircam](https://www.ircam.fr/), 2001)
+- **Myriam Gourfin** - [choreograph](https://www.myriam-gourfink.com/), co-author of "Taire" and "L'Écarlate"
+- **Jean-Luc Hervé** — [composer](https://jeanlucherve.com), ROSOM experiments in art work "Amplification/synaptique", [Lux Scène Nationale](https://lux-valence.com/) (2008).
 - **Florian Iochem** — [musician and researcher](https://accra-recherche.unistra.fr/laccra/membres/doctorants/florian-iochem/); bringing neuromuse's [historical sources](legacy/) online owes a great deal to him (2026). Many thanks to him.
+
+## Acknowledgments
+
+Neuromuse project has received support from:
+
+- 2008: [DICRéAM](https://www.culture.gouv.fr/Divers/Outils-de-financement-des-entreprises-culturelles/Cinema-et-audiovisuel/Dispositif-pour-la-Creation-Artistique-Multimedia-et-Numerique-DICReAM) Dispositif pour la création artistique multimédia et numérique, [CNC](https://www.cnc.fr)
+- 2004-2008: [CIRM](https://www.cirm-manca.org), Centre National de Création Musicale, Nice
+- 2006: [Fondation Sophia Antipolis](https://www.sophia-antipolis.fr/en/sophia-antipolis-foundation/),  [Inria](https://www.inria.fr/en), France Telecom R&D (now [Orange Research](https://www.orange.com/en/our-group/our-innovation-approach/research)), [Infineon Technologies](https://www.infineon.com), [EURECOM](https://www.eurecom.fr/en/), [SAP Labs France](https://www.sap.com), co-producers of "Symphonie des machines" (Voisin & Meier, 2006).
+- 1999-2003: [Ircam (1999-2004)](https://www.ircam.fr), Paris
 
 ## License
 
