@@ -73,9 +73,9 @@ Si vous êtes chorégraphe, musicien, plasticien ou designer sonore :
 - Vous pouvez entraîner un réseau à interpoler entre deux de vos vocabulaires gestuels, ou à générer des variations sur un thème.
 - Le système est vôtre : pas de boîte noire. pas de cloud propriétaire. Qu'importe les machines.
 
-## Pour les chercheurs
+## Pour les chercheurs et l'enseignement
 
-Si vous étudiez :
+Si vous étudiez, ou enseignez :
 
 - la *recherche d'information musicale*, la *reconnaissance gestuelle*, l'*IA créative* ou la *cognition incarnée* : neuromuse est un laboratoire pour des expériences à petite ou grande échelle.
 - Le code est assez compact pour être compris de bout en bout, et assez complet pour un travail productif en quelques simples lignes de code, facilement générables par une IA-LLM type chatGPT, Claude, Mistral, etc.
