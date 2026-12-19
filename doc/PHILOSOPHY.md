@@ -82,7 +82,7 @@ If you're studying:
 
 ## Contacts
 
-[Author's web site](https://fredvoisin.com)
+[Author's web site (Fred Voisin)](https://fredvoisin.com) • [LinkedIn](https://www.linkedin.com/in/fredvoisin)
 
 ___
 
