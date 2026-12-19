@@ -81,6 +81,10 @@ Si vous étudiez, ou enseignez :
 - Le code est assez compact pour être compris de bout en bout, et assez complet pour un travail productif en quelques simples lignes de code, facilement générables par une IA-LLM type chatGPT, Claude, Mistral, etc.
 - Le code peut facilement être étendu, adapté et utilisé comme outil pédagogique.
 
+## Contacts
+
+[Via le site de l'auteur](https://fredvoisin.com)
+
 ---
 
 ## Références
