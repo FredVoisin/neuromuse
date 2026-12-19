@@ -26,7 +26,7 @@ Depuis décembre 2026, la classe `perceptron` offre **deux règles d'apprentissa
 Comme toutes les architectures de neuromuse, `learn` fait **un pas** sur `(input p)` et `(goal p)`, et rend le
 réseau ; `train-perceptron` est la boucle d'époques. Les buts sont en 0/1, une valeur par sortie. Autres slots :
 `learn-fact` (taux de Rosenblatt, 0,1), `out-fun` (`#'binary`, ou `#'boltzmann` pour le perceptron probabiliste
-« B » de 1999, à la température `temp`), `target-error`, `stop`.
+« B » de 1999, dont `noise` est la température de Boltzmann), `target-error`, `stop`.
 
 ## Les deux règles
 

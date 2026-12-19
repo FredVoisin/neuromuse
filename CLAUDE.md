@@ -81,12 +81,12 @@ predictions) or evaluating the commented-out example forms left at the bottom of
 
 All network types inherit from the base `ANN` class (`src/neuromuse-main.lisp`), which holds shared
 state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fact`, `history-error`,
-`temp` / `net-temp` (stochastic noise temperature for output vs. for synaptic weights — see `noise` in
+`noise` / `temperature` (chance on the outputs vs. on the synaptic weights, doc/temperature.md — see `noise` in
 `maths.lisp`), UDP-related fields (`udplist`, `iplist`, `daemons`, `superdaemon`, `attention`,
 `latence`), and bookkeeping (`creation-date`, `history`, `verbose`).
 
 - `neuron` (`src/neuromuse-main.lisp`) — a single unit with its own `net` (list of `(neuron weight
-  last-activation)` triples), `fun` (activation function + args), `slope`, `bias`, `temp`. Used as the
+  last-activation)` triples), `fun` (activation function + args), `slope`, `bias`, `noise`, `temperature`. Used as the
   node type inside SOM/ROSOM nets.
 - `perceptron` (`src/perceptron.lisp`, subclass of `ANN`) — simple single-layer net; marked "unfinished"
   in a comment, superseded by MLP. Loaded by the `.asd` after `mlp`. Its one-step training method is
@@ -152,8 +152,8 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   `sign(Xt softmax(beta X xi))`, an attention layer over the stored patterns, reusing `softmax`/`dot-product`; 300
   patterns on 100 cells recalled exactly from 20 % noise), `hopfield-sequence` (subclass of `hopfield-creux`:
   asymmetric Hebb, `net[j][i] += xi_i(t) xi_j(t-1)/k`, Sompolinsky & Kanter 1986; `apprendre-suite`, `rejouer`),
-  `hopfield-boltzmann` (inherited Hebb `learn`, stochastic asynchronous Glauber recall at temperature `temp` through
-  `boltzmann`; `echantillonner` with an optional annealing schedule). `rappeler` (iterate to a fixed point) and
+  `hopfield-boltzmann` (inherited Hebb `learn`, stochastic asynchronous Glauber recall, Boltzmann temperature `noise`, through
+  `boltzmann`; `echantillonner` with an optional annealing schedule, `:bruits`). `rappeler` (iterate to a fixed point) and
   `energie` are defined on `hopfield` itself. `run-hopfield` (on `hopfield`, inherited by `hopfield-creux` and
   `hopfield-sequence`) coerces its input to a vector first (Dec. 12, 2026): it read a list with `elt` in its double
   loop, and `hopfield-creux` passes the list from `bipolaire`, so recall was cubic in the cell count (11 min to replay
@@ -241,7 +241,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   copies), GUI view, the supervised neocognitron (Fukushima 1983).
 - `agent` (`src/agent.lisp`, Dec. 2026) — **not** a subclass of `ANN`: a standalone class that embeds ANNs and
   propagates its settings to them. It re-declares the ANN slots it needs under the same accessors (`name`, `input`,
-  `output`, `temp`, `net-temp`, `learn-fact`, `verbose`, `superdaemon`, `daemons`, `latence`, `history`), so the same
+  `output`, `noise`, `temperature`, `learn-fact`, `verbose`, `superdaemon`, `daemons`, `latence`, `history`), so the same
   generic functions, `osc-control` and the OSC control server (`osc-control-server` is now specialized on `t`) work
   on agents and networks alike. One class, several modes: `make-agent :mode m ...` picks the subclass registered
   with `definir-mode-agent` (`*modes-agent*`; no mode = a plain `agent`), `mode-agent` returns it; modes live
@@ -249,14 +249,14 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   of acting (playing, listening); an agent built without `:name` takes `(nom-par-defaut agent)` (`AGENT`,
   `OBSERVATEUR`). `reseaux` is a list of `(chemin . ann)`; the path (`chemin`) says where the network sits in the
   agent, e.g. `(chaine 0 melange 1 rmlp)` (a bare ANN given in `:reseaux` gets `(i)`, its rank). `propagation` holds
-  one rule per setting (`*propagation-defaut*`: `temp`, `net-temp`, `verbose` go down as is, `superdaemon` only when
+  one rule per setting (`*propagation-defaut*`: `noise`, `temperature`, `verbose` go down as is, `superdaemon` only when
   nil, `learn-fact` not at all): nil, t, `:arret`, `(:cible motif :facteur x :valeur f)` or a function. Propagation is
-  an `:after` method on `(setf temp)`, `(setf net-temp)`, `(setf learn-fact)`, `(setf verbose)`, `(setf superdaemon)`,
-  `(setf latence)` (macro `propager-reglage` for more), so a REPL `setf` and an OSC `/neuromuse/control net-temp 0.05`
+  an `:after` method on `(setf noise)`, `(setf temperature)`, `(setf learn-fact)`, `(setf verbose)`, `(setf superdaemon)`,
+  `(setf latence)` (macro `propager-reglage` for more), so a REPL `setf` and an OSC `/neuromuse/control temperature 0.05`
   (`osc-control` goes through the same generic) both propagate; an embedded `agent` propagates in turn. Motifs
   (`chemin-correspond-p`, `reseaux-de`): t, a rank, a symbol contained in the path, a string (OSC; compared by name),
   a path prefix list, `(:et ...)`/`(:ou ...)`/`(:non m)`, a function. `regler-reseaux agent motif slot valeur` sets one
-  slot on the matching networks, bypassing the rules (OSC: `/neuromuse/control regler-reseaux "rmlp" "temp" 0.1`).
+  slot on the matching networks, bypassing the rules (OSC: `/neuromuse/control regler-reseaux "rmlp" "noise" 0.1`).
   `propager-tout` re-pushes the current values. The rule accessor is `regle-propagation`, not `regle` (that name is
   `perceptron`'s `regle` slot). Builds nothing itself: the paths come from whoever builds the agent.
   Names: an agent's name and its networks' names are always symbols of `:neuromuse`, whatever the current package
@@ -265,7 +265,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   (`nommer-reseaux`, also run by `(setf reseaux)`; recursive through embedded agents). `renommer ann nom` renames
   and unbinds the old name if it designated that instance; renaming an agent renames its networks too.
   Querying over OSC (`osc.lisp`): `osc-control-server` binds `*osc-expediteur*` (sender address and port) around
-  each message; `etat target names...` (OSC `/neuromuse/control état temp net-temp`) replies to the sender's IP on
+  each message; `etat target names...` (OSC `/neuromuse/control état noise temperature`) replies to the sender's IP on
   `*osc-port-reponse*` (9013, or a number among the arguments) with `/neuromuse/valeur <name> <setting>
   <values...>`, `/neuromuse/reglages <name> <readers...>` when no name is given (readers of the class, via
   `sb-mop`), `/neuromuse/erreur <name> <setting> <message>`; `etat-reseaux agent motif names...` (OSC
@@ -294,7 +294,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
 - `som` (`src/som.lisp`, subclass of `ANN`) — self-organizing (Kohonen) map. `net` is a flat list of
   `neuron` instances; `topology` describes the map's spatial layout for neighborhood computation.
   The `distance` slot names the input-space distance function, called as `(distance x w)` on the
-  input and the neuron's (noise-jittered, cf. `net-temp`, or `temp` for old pieces) weights through `neuron-distance` — the one
+  input and the neuron's (noise-jittered, cf. `temperature`) weights through `neuron-distance` — the one
   place `find-winner` and `learn` measure input/neuron mismatch. Default `'euclidian`, i.e. the usual
   Kohonen d(x, w). Until 2026 `find-winner` compared the input to the neuron's *activation* x*w
   instead; that historical distance is now an ordinary function, `neuromuse-distance` (`maths.lisp`),
@@ -369,11 +369,11 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   a context SOM (`net` is `(content-neurons context-neurons)`) plus phase/frequency-like state
   (`input-context`) so winners synchronize over time. Its training step is a `learn` method, like
   `som`'s — this used to be a separate plain function, `rosom-learn`, taking `radius`, the learning
-  rate, `entrainement-rate`, `temp-som` and `temp-rosom` as explicit arguments on every call (`input`
+  rate, `entrainement-rate`, `noise-som` and `noise-rosom` (then named `temp-som`, `temp-rosom`) as explicit arguments on every call (`input`
   too, never read from `(input rosom)`), because none of those last three had a slot to read from
-  above `rosom`. Renamed into `learn` by adding `entrainement-rate`/`temp-som`/`temp-rosom`/
+  above `rosom`. Renamed into `learn` by adding `entrainement-rate`/`noise-som`/`noise-rosom`/
   `content-on`/`context-on` slots to the `rosom` class (defaults `0.0`/`0.0`/`0.0`/`1`/`1`, same
-  "off until you set it" convention as `learn-fact`/`net-temp`) and wrapping the function's unchanged
+  "off until you set it" convention as `learn-fact`/`temperature`) and wrapping the function's unchanged
   body in a `let` that reads all of it — `radius`/`learn-fact`/`verbose` included — off `self` instead:
   set them once with `setf`, then call `(learn a-rosom)` repeatedly, exactly like `som`. (Before this,
   `(learn a-rosom)` fell through to `som`'s own method and failed deep inside `find-winner` with a
@@ -407,12 +407,12 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   tau A_K (`tau-age`, `age-optimal`), the others age by one global `cadence` T (1/T = cycle length in steps, initially
   1/`duree-cycle`), T adapted by eta (1 - e) T (A_winner - A_K) R (`vitesse-cadence`, clipped to ]0, 1]), smoothed
   error e (`inertie-erreur`), weights pulled with beta = `learn-fact` x e and sigma = `radius` x e, noise
-  `bruit-poids`. Not in the paper, chosen here: `normalisation` of x and S (`:somme` default, `:max`, nil), eta 0.1,
+  `temperature`. Not in the paper, chosen here: `normalisation` of x and S (`:somme` default, `:max`, nil), eta 0.1,
   initial ages A_K, e(0) = 1, eq. 10's printed sign (W - U) read as a typo. State slots `ages`, `etats`, `erreur-lissee`,
   reset by `init` (`reinitialiser-rosom-1997`). Tested on the equations (eqs. 4, 7, 8 checked on the paper's page
   images). Without noise the cadence freezes: R varies by a few percent, S by ~30 % around its peak, so the winner
   is the cell at age 1, and once the cycle is a whole number of steps every winner has exactly A_K and dT = 0. With
-  the eq. 9 noise (`bruit-poids` 0.01; default 0, the paper gives no value) the fig. 4 setup (36 cells, 23-point
+  the eq. 9 noise (`temperature` 0.01; default 0, the paper gives no value) the fig. 4 setup (36 cells, 23-point
   ABACABAD, initial cycles 10 to 50) ends at cycles 22-29, mostly 24-26 (paper: 23, sometimes 12); start 10 never
   moves. The winners' period is the cycle + 1 (eqs. 3, 5, 6). See doc/rosom-et-rsom.md section 5.
 
@@ -423,7 +423,7 @@ state: `net` (the actual weights/topology), `input`/`output`, `epoch`, `learn-fa
   else is `som`'s: `init`, topology, `voisins`, `grid-distance`, `neighbourhood-width`/`error-scaling`, the GUI
   (it writes `(distance neuron)` = |y| and `(output neuron)` = x*w), `activation-state`, `etat-symbolique`, `edges`,
   `save` (which now writes the instance's class and, for an rsom, `fuite`; not the y's), the UDP/OSC servers. Not
-  used: `distance` (|y| is Euclidean, as in the paper), `temp`, `stdp`. One time step = one new input: `(setf
+  used: `distance` (|y| is Euclidean, as in the paper), `noise`, `stdp`. One time step = one new input: `(setf
   input)` marks it, and the first `find-winner` after it (which `learn` calls) advances the y's; further calls on the
   same input recompute that step without advancing again (like rmlp's `meme-pas`). `oublier-ecarts` resets the
   memory between sequences; recognition = `learn` with `learn-fact` 0, or `find-winner`, which also stores the rank
@@ -513,14 +513,14 @@ reaches it; it exports its own entry points from its `defpackage`.)
 - Activation/transfer functions as generics dispatching on `number`/`list`/`vector`: `binary`, `sign`,
   `logistic`, `sigmoide`, `linear`, `relu` (Dec. 2026, with its derivative in `transfer-signal-error`; also the
   neocognitron's phi), `softplus` (Dec. 12, 2026: log(1 + exp(slope x - thresh)), the smooth relu, same arguments;
-  `softplus-stable`; derivative slope sigma(slope s - thresh) from the sums), `boltzmann` (all take `:thresh :temp
+  `softplus-stable`; derivative slope sigma(slope s - thresh) from the sums), `boltzmann` (all take `:thresh :noise
   :learn :slope`). The slope divides in `logistic` but multiplies in `relu`/`softplus`/`linear`; an mlp/rmlp has
   `slope` (hidden layers) and, since Dec. 12, 2026, `out-slope` (output; nil = `slope`, bit for bit as before,
   `pente-sortie`), used by `learn` and `run-mlp`. Same day, slot `biais` of mlp/rmlp: nil (default, no hidden
   biases, bit for bit as since 1999), t (one bias per hidden cell, created at zero by `biais-mlp` on first use), or
   a list per hidden layer; added to the weighted sum before `hidden-fun`, learnt like the weight of a constant input
   (`corriger-biais`, through `accumulate-weights`, so `radius` too), kept apart from `net` (matrix shapes, saved
-  files, GUI, `edges` and the GP bank unchanged); `clear` resets them to zero; no noise from `net-temp`; the output
+  files, GUI, `edges` and the GP bank unchanged); `clear` resets them to zero; not agitated by `temperature`; the output
   layer still has no bias. Gradient checked against finite differences (mlp, rmlp). With a single slope, relu hidden layers and a logistic output, the
   two effects cancelled exactly for one hidden layer. `random-listarray` (uniform
   ±1/sqrt(cols) init of a list-of-lists matrix) moved here from `transformer.lisp`, shared with `cnn.lisp`.
@@ -545,22 +545,26 @@ reaches it; it exports its own entry points from its `defpackage`.)
   `euclidian`'s topology keywords (for a SOM's `grid-distance`; formulas in their docstrings), `hex-position`/
   `hex-steps`, `check-error` (returns a single summed error value, not
   a list), `compare-vectors`.
-- Noise settings (Dec. 17, 2026; doc/bruit.md): `net-temp` = noise on the connections, drawn at each step without
-  changing the learnt weights; `temp` = noise on the outputs, with one law per family (replacement by a random value
+- Temperature and noise (Dec. 19, 2026; doc/temperature.md): `temperature` acts on the connections, `noise` on the cell
+  outputs. They replace `net-temp` and `temp`, removed without alias after v2026.12.2, the last backward-compatible
+  release; `tools/convertir-temp.lisp` (not in the `.asd`) writes a converted copy of a network saved before. Both are
+  generics with an optional amplitude: `(temperature r)`/`(noise r)` read the slot (readers are hand-written methods,
+  not `:accessor`s, hence the special case in `noms-reglages`, osc.lisp), SETF sets it; `(temperature r p)` returns an
+  agitated copy of `(net r)` (arrays: only non-zero weights, so no connection is created), `(noise x p)` an agitated
+  number/list/array; `(noise ann p)` and `(temperature agent p)` are errors. P zero or NIL: the data itself, no draw.
+  In play the draws are on a copy; in `learn` of `mlp`, `rmlp`, `transformer`, `lenet` (and rosom `:kaipainen-1997`) they
+  stay in the learnt weights, on purpose; not in the other classes. `noise` has one law per family (replacement by a random value
   with probability p for bounded outputs, `remplacer-au-hasard`; Boltzmann temperature for `hopfield-boltzmann`;
-  additive Gaussian for the `esn`'s linear readout). Now read by the Hopfield family and `auto-assoc` (`poids-rappel`
-  = `bruiter-connexions` of the net: only non-zero weights, so no connection is created; `hopfield-continu` draws once
-  per relaxation; `hopfield-moderne` noises its stored patterns), `esn` (W-in, existing W connections, W-out, at each
-  `run-esn` and `learn`), `rsom`, and `neocognitron` (`temp`). The `som` reads `net-temp` (+-p, `bruit-synapse-som`);
-  when it is 0, its historical `temp` noise (+-temp/2, same draws) still applies, so old pieces replay bit for bit;
-  `rosom` unchanged (`temp-som`, `temp-rosom`). At 0 nothing is drawn: checked bit for bit before/after on every
-  touched class, and by the `bruit` subtest.
+  additive Gaussian for the `esn`'s linear readout). `hopfield-continu` draws the connections once per relaxation;
+  `hopfield-moderne` agitates its stored patterns; `som` and `rsom` read `temperature` only (+-p,
+  `tirage-synapse-som`); rosom: `temperature` on `activation` (and on the weights for 1997), `noise-som`/`noise-rosom`
+  on the two maps' distances (+-p/2).
   `src/bruit.lisp` (Dec. 17, 2026, loaded right after `agent`): generic `noise-settings` = the noise settings a network
-  reads, as keywords naming SETF-able accessors (`:net-temp :temp` by default; perceptron drops `:temp` with a
-  `binary` out-fun; rmlp adds `:bruit-forcage`; rsom `:net-temp` only; rosom `:temp :temp-som :temp-rosom`, or
-  `:temp :bruit-poids` for `:kaipainen-1997`; an agent: its own two plus its networks'). `noiser cible &rest
+  reads, as keywords naming SETF-able accessors (`:temperature :noise` by default; perceptron drops `:noise` with a
+  `binary` out-fun; rmlp adds `:bruit-forcage`; som and rsom `:temperature` only; rosom `:temperature :noise-som :noise-rosom`, or
+  `:temperature` for `:kaipainen-1997`; an agent: its own two plus its networks'). `noiser cible &rest
   (cle valeur ...)` sets the ones the target reads and warns about the others (second value: the ignored keys); keys
-  may be OSC strings (`/neuromuse/control noiser net-temp 0.05 temp-som 0.1`). On an agent, `net-temp`/`temp`
+  may be OSC strings (`/neuromuse/control noiser temperature 0.05 noise-som 0.1`). On an agent, `temperature`/`noise`
   are set on the agent (its propagation rules apply), the other keys go to each network that reads them. A class
   with another noise setting adds a `noise-settings` method. A value may be a function of the current value (applied once).
   Noise programme: slot `noiser-fct` on `ann` (and `agent`), no initarg (not saved), a plist `(key function ...)`;
@@ -570,9 +574,8 @@ reaches it; it exports its own entry points from its `defpackage`.)
   error is dropped from the programme with a warning, the step goes on. On an agent, each network gets the entries it
   reads (no propagation rules).
 - `noise` (replaces the old `noiser` of the 2001-2003 code in `legacy/`, which did what `noise` does; the name
-  `noiser` now belongs to the noise-settings generic above) — random perturbation of a number/list/vector/array/`neuron`/`ann` (arrays since
-  Dec. 17, 2026: a copy, float element type kept);
-  `mlp`'s `learn`/`run-mlp` call it on the net via `net-temp` to add weight jitter.
+  `noiser` now belongs to the noise-settings generic above) — random perturbation of a number/list/vector/array (arrays: a copy,
+  float element type kept); weight jitter goes through `temperature` (above).
 - Gotcha: `ANN`'s `learn-fact` slot defaults to `0.0`, and `make-MLP`/`make-rMLP` don't override it — a
   freshly-constructed net won't learn anything from `learn` until you `(setf (learn-fact net)
   ...)` yourself (see `examples/mlp-test.lisp` or the `tests/neuromuse.lisp` MLP subtest).
@@ -644,7 +647,7 @@ happens to be defined in.
 list of `neuron` instances, not numbers, and `neighbourhood` a function (`#'voisins` by default) —
 neither reads back with `~S`. Instead it writes one `(let ((it (make-instance 'som ...))) ...)` form:
 `make-instance` (re-triggering `init`, so freshly and correctly wired `neuron`s) for the topology, then
-`setf`s for the actually-useful config (`topology`, `radius`, `learn-fact`, `temp`, `net-temp`,
+`setf`s for the actually-useful config (`topology`, `radius`, `learn-fact`, `temperature`,
 `distance`, `epoch`) and each neuron's `net` (its learned weights — the only part of a neuron's own state
 that matters for reuse; `age`/`output`/`distance` are left at their defaults). Everything operates on the
 `it` binding rather than on a form referencing `(name self)` by symbol a second time, deliberately: if
@@ -687,7 +690,7 @@ threaded daemons driven by its `superdaemon` flag, dispatched via generic functi
   drift bug fixed by bringing it back in line with the working MCL code path) and activation; for an
   `mlp` it triggers `run-mlp`.
 - `control-server` — receives `(slot value)` pairs over UDP and `eval`s a `setf` on that slot of the
-  network (i.e. remote parameter control, e.g. adjusting `learn-fact` or `temp` live).
+  network (i.e. remote parameter control, e.g. adjusting `learn-fact` or `noise` live).
 - `output-server` — periodically pushes `(output ann)` out over UDP, paced by `(latence ann)`.
 
 The `som` input servers (UDP `input-server`, its `#+mcl` twin, OSC `osc-input-server`) store the winner's *rank* in
@@ -760,7 +763,7 @@ Design points worth preserving if you extend it:
   prediction for the state on screen. But after `learn` it is the prediction made *before*
   that step's weight update, computed with `(threshold mlp)` subtracted from every neuron's input
   (`logistic`'s `:thresh` — `run-mlp` passes 0, so the two disagree whenever `threshold` is non-zero,
-  e.g. .51135 vs .53775 measured for threshold .1) and on weights jittered by `net-temp`. Hidden
+  e.g. .51135 vs .53775 measured for threshold .1) and on weights jittered by `temperature`. Hidden
   activations are not kept anywhere (local variable in `learn`), hence not drawn. For an
   `rmlp` the extra input circles show `recurrent-layer-activation`, which by then is the context that
   will feed the *next* step, not the one the displayed output was computed from.

@@ -26,7 +26,7 @@
 ;;;; (DISTANCE neuron) et (OUTPUT neuron)), ACTIVATION-STATE, ETAT-SYMBOLIQUE,
 ;;;; EDGES, SAVE (qui ecrit aussi FUITE), les serveurs UDP/OSC (via FIND-WINNER
 ;;;; et RANG-GAGNANT). Pas repris : DISTANCE (la distance est |y|, euclidienne,
-;;;; comme dans l'article), TEMP (pas de bruit), STDP.
+;;;; comme dans l'article), NOISE (pas de bruit de sortie), STDP.
 ;;;;
 ;;;; Un pas de temps = une nouvelle entree : (SETF INPUT) le marque, et le
 ;;;; premier FIND-WINNER qui suit (LEARN l'appelle) fait avancer les y d'un pas.
@@ -77,14 +77,14 @@ memoire. 0.8 : l'optimum de Koskela et al. pour distinguer des paires.")
 (defun rsom-avancer (self)
   "Calcule les y_i du pas en cours (equation 9) et les range dans ECARTS-INTEGRES.
 Apres un (SETF INPUT), la base est le pas precedent ; sinon le meme pas est
-recalcule depuis la meme base. Avec NET-TEMP, chaque poids recoit, pour ce
-calcul, un bruit uniforme entre -NET-TEMP et +NET-TEMP (doc/bruit.md)."
+recalcule depuis la meme base. Avec TEMPERATURE, chaque poids recoit, pour ce
+calcul, un tirage uniforme entre -TEMPERATURE et +TEMPERATURE (doc/temperature.md)."
   (when (nouvelle-entree self)
     (setf (ecarts-avant self) (ecarts-integres self)
           (nouvelle-entree self) nil))
   (let ((a (fuite self))
         (x (input self))
-        (b (float (or (net-temp self) 0.0))))
+        (b (float (or (temperature self) 0.0))))
     (setf (ecarts-integres self)
           (loop for nr in (net self)
                 for avant = (ecarts-avant self) then (rest avant)

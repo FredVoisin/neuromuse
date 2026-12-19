@@ -302,9 +302,9 @@ l'appelle avec ANN et ARGS. Renvoie T si NAME a resolu a l'un des deux."
 ;;; Etat : un reglage (ou toute valeur qu'une fonction a un argument rend
 ;;; d'un reseau ou d'un agent) est renvoye a qui l'a demande, en OSC. Les noms
 ;;; OSC ignorent les accents : etat ou état, etat-reseaux ou état-réseaux.
-;;;   /neuromuse/control état temp net-temp           -> une reponse par nom
+;;;   /neuromuse/control état noise temperature         -> une reponse par nom
 ;;;   /neuromuse/control état                         -> la liste des reglages
-;;;   /neuromuse/control état-réseaux rmlp temp       -> agent : un par reseau
+;;;   /neuromuse/control état-réseaux rmlp noise      -> agent : un par reseau
 ;;; Reponses, a l'adresse IP de l'expediteur, port *OSC-PORT-REPONSE* (ou le
 ;;; nombre donne parmi les arguments) :
 ;;;   /neuromuse/valeur <nom> <reglage> <valeurs...>
@@ -373,7 +373,10 @@ sur PORT (ou *OSC-PORT-REPONSE*)."
       (when (typep c 'standard-class)
         (dolist (d (sb-mop:class-direct-slots c))
           (dolist (r (sb-mop:slot-definition-readers d))
-            (when (symbolp r) (pushnew r noms))))))
+            (when (symbolp r) (pushnew r noms)))
+          ;; NOISE et TEMPERATURE se lisent par une methode, pas par un :ACCESSOR
+          (when (member (sb-mop:slot-definition-name d) '(noise temperature))
+            (pushnew (sb-mop:slot-definition-name d) noms)))))
     (sort noms #'string< :key #'symbol-name)))
 
 (defun valeur-reglage (cible nom)
@@ -469,7 +472,7 @@ ip port, as the arguments of an OSC message at ADDRESS"))
 
 ;; TRANSFORMER : la prediction de la trame suivante ; rien avant la premiere trame.
 ;; Le controle (OSC-CONTROL-SERVER, sur ANN) sert tel quel : p. ex.
-;; ("/neuromuse/control/temp" 0.2), ou ("/neuromuse/control/generate" 32).
+;; ("/neuromuse/control/noise" 0.2), ou ("/neuromuse/control/generate" 32).
 #+sbcl (defmethod osc-output-server ((ann transformer) (ip string) (port number)
 				     &optional (address "/neuromuse/output"))
 	 (warn-unless-superdaemon ann)

@@ -1,9 +1,9 @@
 ;;;; agent.lisp
 ;;;;
 ;;;; La classe AGENT : elle embarque des ANN et leur propage ses reglages
-;;;; (temp, net-temp, verbose, superdaemon...). Elle ne descend pas de ANN :
+;;;; (temperature, noise, verbose, superdaemon...). Elle ne descend pas de ANN :
 ;;;; elle en reprend seulement les champs utiles, sous les memes accesseurs
-;;;; (TEMP, NET-TEMP, LEARN-FACT, VERBOSE, SUPERDAEMON, DAEMONS, LATENCE, INPUT,
+;;;; (TEMPERATURE, NOISE, LEARN-FACT, VERBOSE, SUPERDAEMON, DAEMONS, LATENCE, INPUT,
 ;;;; OUTPUT, HISTORY, NAME), de sorte que les serveurs OSC (osc.lisp) et les
 ;;;; reglages a distance marchent sur un agent comme sur un reseau.
 ;;;;
@@ -19,12 +19,12 @@
 ;;;;
 ;;;;   (defparameter *a* (make-instance 'agent :reseaux (list (cons '(voix 0 mlp) m1)
 ;;;;                                                          (cons '(voix 1 rmlp) m2))))
-;;;;   (setf (net-temp *a*) .05)               ; -> net-temp de m1 et m2
-;;;;   (setf (regle-propagation *a* 'temp) '(:cible rmlp :facteur .5))
-;;;;   (setf (temp *a*) .2)                    ; -> temp .1 sur m2 seulement
-;;;;   (regler-reseaux *a* '(voix 0) 'temp 0)  ; un reglage direct, sans regle
-;;;;   ;; en OSC (osc-control-server, osc.lisp) : /neuromuse/control net-temp 0.05
-;;;;   ;;   /neuromuse/control regler-reseaux "rmlp" "temp" 0.1
+;;;;   (setf (temperature *a*) .05)            ; -> temperature de m1 et m2
+;;;;   (setf (regle-propagation *a* 'noise) '(:cible rmlp :facteur .5))
+;;;;   (setf (noise *a*) .2)                   ; -> noise .1 sur m2 seulement
+;;;;   (regler-reseaux *a* '(voix 0) 'noise 0) ; un reglage direct, sans regle
+;;;;   ;; en OSC (osc-control-server, osc.lisp) : /neuromuse/control temperature 0.05
+;;;;   ;;   /neuromuse/control regler-reseaux "rmlp" "noise" 0.1
 ;;;;
 ;;;; Rien ici ne depend de la facon dont les reseaux ont ete construits : les
 ;;;; chemins sont donnes par le constructeur de l'agent (p. ex. tires de
@@ -36,7 +36,7 @@
 ;;; 1. La classe
 
 (defparameter *propagation-defaut*
-  '((temp . t) (net-temp . t) (verbose . t) (superdaemon . :arret) (learn-fact . nil)
+  '((noise . t) (temperature . t) (verbose . t) (superdaemon . :arret) (learn-fact . nil)
     (info-mesures . t))
   "Regles de propagation d'un AGENT neuf, une par reglage (SLOT . REGLE). REGLE :
  NIL         le reglage reste sur l'agent ;
@@ -55,8 +55,8 @@ LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
    (name :initform nil :initarg :name :accessor name)
    (input :initform nil :initarg :input :accessor input)
    (output :initform nil :initarg :output :accessor output)
-   (temp :initform 0.0 :initarg :temp :accessor temp)
-   (net-temp :initform 0.0 :initarg :net-temp :accessor net-temp)
+   (noise :initform 0.0 :initarg :noise :writer (setf noise))
+   (temperature :initform 0.0 :initarg :temperature :writer (setf temperature))
    (learn-fact :initform 0.0 :initarg :learn-fact :accessor learn-fact)
    (verbose :initform nil :initarg :verbose :accessor verbose)
    (superdaemon :initform nil :initarg :superdaemon :accessor superdaemon)
@@ -65,7 +65,7 @@ LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
    (history :initform '() :initarg :history :accessor history)
    ;; les mesures d'etat a calculer dans les reseaux (info.lisp) : descend a tous
    (info-mesures :initform nil :initarg :info-mesures :accessor info-mesures)
-   ;; le programme de bruit (bruit.lisp) : donne a chacun de ses reseaux
+   ;; le programme de hasard (bruit.lisp) : donne a chacun de ses reseaux
    (noiser-fct :initform '() :accessor noiser-fct)
    ;; propres a l'agent
    (reseaux :initarg :reseaux :initform '() :accessor reseaux
@@ -75,6 +75,18 @@ LEARN-FACT ne descend pas par defaut : un agent joue avec des poids figes.")
   (:documentation "Un agent : des ANN embarques, a qui il propage ses reglages. Ne
 descend pas de ANN, mais en a les accesseurs utiles. Ses sous-classes sont ses
 modes (MAKE-AGENT :MODE ...)."))
+
+;; Lecteurs de NOISE et TEMPERATURE, comme ceux d'ANN (neuromuse-main.lisp). Un
+;; agent n'a pas de connexions a lui : pas de (TEMPERATURE agent p).
+(defmethod noise ((self agent) &optional (p nil p-donne))
+  (declare (ignore p))
+  (reglage-noise self p-donne))
+
+(defmethod temperature ((self agent) &optional (p nil p-donne))
+  (declare (ignore p))
+  (when p-donne
+    (error "(TEMPERATURE ~S p) : un agent n'a pas de connexions ; agiter celles de ses reseaux." self))
+  (slot-value self 'temperature))
 
 ;;; Les modes : une sous-classe d'AGENT par facon de jouer, choisie par
 ;;; MAKE-AGENT. Un mode est enregistre la ou sa classe est definie.
@@ -275,8 +287,8 @@ reseaux selon (REGLE-PROPAGATION agent 'SLOT), que le SETF vienne du REPL ou de 
   `(defmethod (setf ,slot) :after (valeur (self agent))
      (propager self ',slot valeur)))
 
-(propager-reglage temp)
-(propager-reglage net-temp)
+(propager-reglage noise)
+(propager-reglage temperature)
 (propager-reglage learn-fact)
 (propager-reglage verbose)
 (propager-reglage superdaemon)
@@ -285,7 +297,7 @@ reseaux selon (REGLE-PROPAGATION agent 'SLOT), que le SETF vienne du REPL ou de 
 
 (defun regler-reseaux (agent motif slot valeur)
   "SLOT := VALEUR sur les reseaux d'AGENT qui correspondent a MOTIF, sans passer
-par les regles. En OSC : /neuromuse/control regler-reseaux \"chef\" \"temp\" 0.1
+par les regles. En OSC : /neuromuse/control regler-reseaux \"chef\" \"noise\" 0.1
 (MOTIF et SLOT en chaines). Rend AGENT."
   (let ((slot (if (stringp slot) (symbole-osc slot) slot)))
     (unless (and slot (fboundp (list 'setf slot)))

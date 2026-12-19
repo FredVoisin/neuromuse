@@ -80,7 +80,7 @@ on a sqrt(*rosom-size*) x sqrt(*rosom-size*) grid).")
 (defun train-rosom-on-sequence (rosom sequence &key (radius *radius*)
                                  (learn *learn-rate*)
                                  (entrainement-rate *entrainement-rate*)
-                                 (temp-som 0) (temp-rosom 0))
+                                 (noise-som 0) (noise-rosom 0))
   "One pass over SEQUENCE, learning on. Returns the list of winners (one per
 step), and suppresses LEARN's own per-step printing so training stays
 readable. LEARN (src/rosom.lisp) reads RADIUS/LEARN-FACT/ENTRAINEMENT-RATE/
@@ -90,8 +90,8 @@ instead of passing them through to the call below."
   (setf (radius rosom) radius
         (learn-fact rosom) learn
         (entrainement-rate rosom) entrainement-rate
-        (temp-som rosom) temp-som
-        (temp-rosom rosom) temp-rosom
+        (noise-som rosom) noise-som
+        (noise-rosom rosom) noise-rosom
         (verbose rosom) nil)
   (let ((null-out (make-broadcast-stream)))
     (loop for v in sequence

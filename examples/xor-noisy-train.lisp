@@ -24,8 +24,8 @@
 (unless (and (boundp 'xor) (ann-p xor))
   (make-mlp xor 2 1 2)
   (setf (learn-fact xor) .4
-        (temp xor) 0
-	(net-temp xor) .1
+        (noise xor) 0
+	(temperature xor) .1
         (threshold xor) .05))
 
 (defparameter *xor-patterns*

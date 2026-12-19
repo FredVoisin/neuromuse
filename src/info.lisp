@@ -113,8 +113,8 @@ distances que FIND-WINNER (ou LEARN) a laissees dans les neurones (pour une rsom
 
 (defmethod couches-info ((ann rosom))
   "Le contexte de chaque cellule (troisieme element de INPUT-CONTEXT) : les
-reponses des cellules ne sont pas gardees, et les recalculer tirerait le bruit
-de TEMP-SOM / TEMP-ROSOM."
+reponses des cellules ne sont pas gardees, et les recalculer referait les tirages
+de NOISE-SOM / NOISE-ROSOM."
   (let ((c (liste-de-nombres (mapcar #'third (input-context ann)))))
     (when c (list (list "contexte" :reel c)))))
 
@@ -181,9 +181,9 @@ elle est notee sous :erreur. Rend ANN."
 ;;; un autre sur le meme reseau (LEARN qui appelle RUN-MLP, FIND-WINNER,
 ;;; BACKPROPAGATE ; RAPPELER qui itere RUN-HOPFIELD) ne compte qu'une fois : le
 ;;; reseau est dans *INFO-PAS-EN-COURS* pendant son pas. Avant le pas, son
-;;; programme de bruit (NOISER-FCT, bruit.lisp) regle son bruit ; apres le pas, ses
+;;; programme de hasard (NOISER-FCT, bruit.lisp) le regle ; apres le pas, ses
 ;;; observateurs (slot OBSERVATEURS, observateur.lisp) l'ecoutent, puis l'etat est
-;;; enregistre. Sans INFO-MESURES, observateur ni programme de bruit, le pas est
+;;; enregistre. Sans INFO-MESURES, observateur ni programme de hasard, le pas est
 ;;; appele tel quel.
 
 (defun faire-ecouter (ann moment)

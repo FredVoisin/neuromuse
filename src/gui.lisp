@@ -4,7 +4,7 @@
 ;;;; en bas, chaque lien colore comme dans la heatmap, et les cercles d'entree
 ;;;; et de sortie remplis en gris selon leur activite) -- un bouton bascule
 ;;;; de l'une a l'autre -- plus la courbe d'evolution de l'erreur et des
-;;;; lignes d'etat (epoch, erreur courante, learn-fact, temperatures,
+;;;; lignes d'etat (epoch, erreur courante, learn-fact, noise, temperature,
 ;;;; in / out / goal).
 ;;;;
 ;;;; La fenetre LIT l'instance a intervalle regulier ; elle n'ecrit jamais
@@ -128,10 +128,10 @@ qui vient d'etre faite a utilise la precedente, qui n'est pas conservee."
    ;; boucles d'apprentissage : cf. examples/mlp-test.lisp.
    :errors (remove-if-not #'realp (reverse (history-error source)))
    ;; premiere ligne : les reglages ; seconde : l'etat courant.
-   :status (format nil "~A : ~D-~{~D~^-~}-~D | learn ~,3F | temp ~,2F / net-temp ~,2F | seuil ~,4F"
+   :status (format nil "~A : ~D-~{~D~^-~}-~D | learn ~,3F | noise ~,2F / temperature ~,2F | seuil ~,4F"
                    (name source)
                    (in-size source) (hidden-size source) (out-size source)
-                   (learn-fact source) (temp source) (net-temp source)
+                   (learn-fact source) (noise source) (temperature source)
                    (threshold source))
    ;; current-error n'est mis a jour que par la methode learn (desactivee) :
    ;; l'erreur vivante est en tete d'historique, absente juste apres
@@ -150,7 +150,7 @@ qui vient d'etre faite a utilise la precedente, qui n'est pas conservee."
    ;; RUN-MLP donnerait sur les poids affiches : apres BACKPROPAGATE c'est la
    ;; prediction faite AVANT la mise a jour des poids de ce pas, avec
    ;; (threshold source) en decalage de chaque neurone (RUN-MLP le met a 0) et
-   ;; sur des poids bruites par net-temp.
+   ;; sur des poids agites par temperature.
    :inputs (network-inputs source)
    :outputs (output source)
    :threshold (threshold source)))
@@ -846,9 +846,9 @@ sans toucher a un reseau."
      :winner winner
      :inputs in
      :winner-output (when winner (output (nth winner neurons)))
-     :status (format nil "~A : ~Dx~D neurones (~D), ~D entrees | learn ~,3F | radius ~D | temp ~,2F / net-temp ~,2F"
+     :status (format nil "~A : ~Dx~D neurones (~D), ~D entrees | learn ~,3F | radius ~D | noise ~,2F / temperature ~,2F"
                       (name source) side side n (length in)
-                      (learn-fact source) (radius source) (temp source) (net-temp source))
+                      (learn-fact source) (radius source) (noise source) (temperature source))
      :signals (format nil "epoch ~D | gagnant ~@[#~D ~A~] | in ~A"
                        (epoch source) winner (when winner (2d winner n))
                        (vector-string in)))))

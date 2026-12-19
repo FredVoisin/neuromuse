@@ -14,8 +14,8 @@
 ;;;;   maths.lisp : logistic, linear (fonctions de transfert), softmax (ajoutée
 ;;;;     avec les autres fonctions de transfert), multiply-2-vectors,
 ;;;;     vector-sum, substract-2-vectors, add-two-vectors, multiply-vector,
-;;;;     make-listarray, noise (température des poids, NET-TEMP), temp-value
-;;;;     (température des sorties, TEMP), check-error (mesure d'erreur, comme
+;;;;     make-listarray, temperature (agitation des poids), noise-value
+;;;;     (bruit des sorties, NOISE), check-error (mesure d'erreur, comme
 ;;;;     pour le MLP), random-listarray (initialisation, déplacée d'ici) ;
 ;;;;     sample-index (ajoutée) et round1 servent dans
 ;;;;     examples/transformer-test.lisp. DOT-PRODUCT, MATRIX-VECTOR,
@@ -287,14 +287,14 @@ d'accords d'avant l'ajout de la Version 2 -- cf. fred/lambda-calcul-neuromuse.md
 Met à jour (outputs self) et (output self), la sortie de la dernière
 position, et renvoie celle-ci."
   (let* ((frames (transformer-sequence self in))
-         (net (noise self (net-temp self))))
+         (net (temperature self (temperature self))))
     (check-shape self :input frames)
   (let* ((y (transformer-forward self net frames)))
-    ;; température de sortie, comme logistic ou linear avec :temp dans run-mlp :
-    ;; chaque valeur est remplacée par du hasard avec la probabilité TEMP
-    (when (and (temp self) (plusp (temp self)))
+    ;; bruit de sortie, comme logistic ou linear avec :noise dans run-mlp :
+    ;; chaque valeur est remplacée par du hasard avec la probabilité NOISE
+    (when (and (noise self) (plusp (noise self)))
       (setf y (mapcar #'(lambda (yt)
-                          (mapcar #'(lambda (o) (if (temp-value (temp self)) (random 1.0) o)) yt))
+                          (mapcar #'(lambda (o) (if (noise-value (noise self)) (random 1.0) o)) yt))
                       y)))
     (setf (outputs self) y
           (output self) (car (last y)))
@@ -323,7 +323,7 @@ CHECK-ERROR de chaque position."
          (goals (last (goal self) (length frames)))
          (learn (learn-fact self))
          (radius (radius self))
-         (net (noise self (* learn (net-temp self))))
+         (net (temperature self (* learn (temperature self))))
          (d (model-size self))
          (nh (heads self))
          (dk (floor d nh))

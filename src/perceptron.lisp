@@ -18,7 +18,7 @@
 ;;;;   init-perceptron      -> init-perceptron-net / make-perceptron
 ;;;;   outputcell-activity  -> perceptron-activity
 ;;;;   perceptron-out       -> run-perceptron        (out-fun = #'binary)
-;;;;   run-perceptron-B     -> run-perceptron        (out-fun = #'boltzmann, temp > 0)
+;;;;   run-perceptron-B     -> run-perceptron        (out-fun = #'boltzmann, noise > 0)
 ;;;;   percept-learn,
 ;;;;   percept-B-learn      -> learn (specialise sur perceptron ; ex LEARN-PERCEPTRON,
 ;;;;                           renomme pour rejoindre le LEARN de mlp/rmlp/som/rosom)
@@ -58,7 +58,7 @@ par exemple d'apprendre le ET ou le OU logique. Sans biais (défaut, comme en
 1999), toute cellule répond 0 au stimulus nul.
 OUT-FUN est la fonction de transfert des cellules de sortie : #'binary (défaut,
 perceptron déterministe) ou #'boltzmann (perceptron probabiliste « B » de 1999 ;
-TEMP est alors la température et doit être > 0).
+NOISE est alors la température de Boltzmann et doit être > 0).
 TARGET-ERROR est le taux d'erreur (entre 0 et 1) toléré en fin d'apprentissage
 (nom propre au perceptron : contrairement au THRESHOLD du mlp, qui est aussi un
 paramètre des fonctions de transfert, celui-ci ne sert qu'à TRAIN-PERCEPTRON),
@@ -139,7 +139,7 @@ toujours à 1, si le perceptron a un biais."
   "Activité des cellules de sortie du perceptron pour le stimulus IN
 (par défaut (input self)), avant la fonction de transfert."
   (let ((input (perceptron-input self (or in (input self))))
-        (net (noise self (net-temp self))))
+        (net (temperature self (temperature self))))
     (assert (= (length net) (length input)) ()
             "Le réseau de ~S a ~D lignes, ~D attendues~:[~; (biais compris)~]."
             self (length net) (length input) (bias self))
@@ -152,7 +152,7 @@ met à jour (output self) et la renvoie sous forme de liste."
         (funcall (out-fun self)
                  (perceptron-activity self :in in)
                  :thresh 0
-                 :temp (temp self))))
+                 :noise (noise self))))
 
 (defmethod activation ((self perceptron) &key neuron)
   (declare (ignore neuron))

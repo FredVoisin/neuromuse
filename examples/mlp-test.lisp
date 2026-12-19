@@ -22,7 +22,7 @@
 (let ((mlp xor))
   (setf
    (learn-fact mlp) .4  ; .6
-   (temp mlp) .1  ; .3
+   (noise mlp) .1  ; .3
    (verbose mlp) t
    (threshold mlp) .1
    (verbose mlp) 'T

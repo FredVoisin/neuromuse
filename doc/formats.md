@@ -39,7 +39,7 @@ blindly dump every slot for every class:
   a function, neither reads back with `~S`. Instead, `save` writes a single
   `(let ((it (make-instance 'som :size ... :input ...))) ...)` form that re-triggers `init` (so the
   grid comes back correctly wired), then `setf`s the settings that actually matter (`topology`,
-  `radius`, `learn-fact`, `temp`, `net-temp`, `distance`, `grid-distance`, `epoch`, `error-scaling`,
+  `radius`, `learn-fact`, `temperature`, `distance`, `grid-distance`, `epoch`, `error-scaling`,
   `max-error`) and each neuron's learned weights.
 - **`rosom`** — not supported yet (`(net rosom)` is `(content-neurons context-neurons)`, not a flat
   list like `som`'s — `save` errors clearly rather than misreading it).

@@ -79,7 +79,7 @@ Fresh networks have random weights. Running again may give different results. To
 
 If training error drops but test error rises, the network is overfitting. Solutions:
 - Use more training data.
-- Add noise (`temp` parameter).
+- Add noise (`noise` on the outputs, or `temperature` on the weights).
 - Simplify the network (fewer hidden units).
 
 ### Batch vs. Online Learning

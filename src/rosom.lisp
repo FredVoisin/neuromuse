@@ -19,8 +19,8 @@
    ;; arguments) was folded into LEARN as a proper method, so it could read
    ;; them the same way SOM's LEARN does.
    (entrainement-rate :initform 0.0 :initarg :entrainement-rate :accessor entrainement-rate :type number)
-   (temp-som :initform 0.0 :initarg :temp-som :accessor temp-som :type number)
-   (temp-rosom :initform 0.0 :initarg :temp-rosom :accessor temp-rosom :type number)
+   (noise-som :initform 0.0 :initarg :noise-som :accessor noise-som :type number)
+   (noise-rosom :initform 0.0 :initarg :noise-rosom :accessor noise-rosom :type number)
    (content-on :initform 1 :initarg :content-on :accessor content-on :type number)
    (context-on :initform 1 :initarg :context-on :accessor context-on :type number)
    ;; Le modele (Dec. 2026) :
@@ -62,8 +62,6 @@ longueur de 1 (inutilisable sur une entree d'un seul canal : elle vaut toujours 
 dit seulement \"normalized\") : :SOMME (chaque partie divisee par sa somme : les deux
 pesent autant dans la distance, a gamma pres), :MAX (divisee par son maximum),
 NIL (x telle quelle, S divise par son maximum).")
-   (bruit-poids :initform 0.0 :initarg :bruit-poids :accessor bruit-poids
-                :documentation "v : bruit blanc dans [-v, v] ajoute aux poids a chaque pas.")
    (duree-cycle :initform 20 :initarg :duree-cycle :accessor duree-cycle
                 :documentation "Duree initiale d'un cycle, en pas : INIT met la cadence a 1/DUREE-CYCLE.")
    ;; etat du modele de 1997, remis a zero par INIT
@@ -190,23 +188,21 @@ longueur des synapses comme SOM, puisque (net self) est
 
 (defmethod activation ((self rosom) &key (n nil))
   (let ((input (input self))  ;; descendre la variable au niveau neuron
-	(temp (temp self))
+	(p (temperature self))
 	(net (car (net self))))  ;; attention on prend seulement som du rosom
     (check-shape self :input input)
     (if n
 	(let ((neuron (nth n net)))
 	  (loop for k from 0 to (1- (car (topology self)))
 		collect
-		(+ (* (elt input k) (cadr (nth k (net neuron))))
-		   (- (/ temp 2)
-		      (if (zerop temp) 0 (random temp))))))
+		(noise (* (elt input k) (cadr (nth k (net neuron)))) p)))
 	(loop for o from 0 to (1- (length net))
 	      collect
 	      (activation self :n o)))))
 
 ;(cadr (nth 0 (net (nth 0 (car (net titi))))))
 ;(elt (input titi) 0)
-;(temp titi)
+;(temperature titi)
 ; (setf (input titi) #(.1 .7 .2 .6 .5))
 ; (activation titi :n 8)
 ; (activation titi)
@@ -252,7 +248,7 @@ longueur des synapses comme SOM, puisque (net self) est
   "Cellule gagnante du ROSOM pour (INPUT ROSOM) et son contexte courant, sans
 rien modifier. Reponse de la cellule k :
   max(0, 1 - d_contenu)^CONTENT-ON * max(0, 1 - d_contexte)^CONTEXT-ON * (1 - 1/A_k),
-d = distance euclidienne poids-entree plus le bruit de TEMP-SOM / TEMP-ROSOM, A_k
+d = distance euclidienne poids-entree plus le bruit de NOISE-SOM / NOISE-ROSOM, A_k
 le temps ecoule depuis la derniere victoire de k (INPUT-CONTEXT). Les deux
 premiers facteurs sont bornes a 0 : sans cette borne, deux distances
 superieures a 1 donnaient un produit positif, et une cellule loin de l'entree
@@ -278,8 +274,8 @@ haut) ; pour :KAIPAINEN-1997, voir ROSOM-1997-GAGNANT."
          (dist (cond (hynna (lambda (w v) (/ (euclidian (vecteur-unite w) v) 2)))
                      (k2003 (lambda (w v) (/ (euclidian w v) (sqrt (max 1 (length v))))))
                      (t #'euclidian)))
-         (temp-som (temp-som rosom))
-         (temp-rosom (temp-rosom rosom))
+         (noise-som (noise-som rosom))
+         (noise-rosom (noise-rosom rosom))
          (content-on (content-on rosom))
          (context-on (context-on rosom))
          (winner '(-1 0))
@@ -287,10 +283,10 @@ haut) ; pour :KAIPAINEN-1997, voir ROSOM-1997-GAGNANT."
          (proches '()))
     (loop for k from 0 to (1- n)
           do (let* ((d (+ (funcall dist (contentn w-som k) input)
-                          (- (/ temp-som 2) (rand temp-som))))
+                          (- (/ noise-som 2) (rand noise-som))))
                     (content-response (max 0 (- 1 d)))
                     (context-response (max 0 (- 1 (+ (funcall dist (contentn w-rosom k) context)
-                                                     (- (/ temp-rosom 2) (rand temp-rosom))))))
+                                                     (- (/ noise-rosom 2) (rand noise-rosom))))))
                     (response (* (expt content-response content-on)
                                  (expt context-response context-on)
                                  (- 1 (/ 1 (car (elt (input-context rosom) k)))))))
@@ -309,7 +305,7 @@ haut) ; pour :KAIPAINEN-1997, voir ROSOM-1997-GAGNANT."
   "(k reponse) : la cellule que LEARN choisirait maintenant (ROSOM-GAGNANT), sans
 rien apprendre ni avancer le contexte ; k est aussi range dans (WINNER SELF),
 comme le fait LEARN : lire WINNER plutot que rappeler FIND-WINNER, qui refait
-toutes les distances (et retire le bruit de TEMP-SOM / TEMP-ROSOM). Apres un
+toutes les distances (et retire le bruit de NOISE-SOM / NOISE-ROSOM). Apres un
 LEARN, le contexte a avance : le gagnant de ce pas est dans (WINNER SELF), et
 FIND-WINNER repondrait pour le pas suivant. EQUALITY et INF, gardes pour la
 signature de SOM, sont ignores."
@@ -329,7 +325,7 @@ signature de SOM, sont ignores."
 ; (mapcar #'cadr (net (nth 0 (car (net titi)))))
 
 ;; Renamed from ROSOM-LEARN, an ordinary function taking RADIUS, the
-;; learning rate, ENTRAINEMENT-RATE, TEMP-SOM and TEMP-ROSOM as explicit
+;; learning rate, ENTRAINEMENT-RATE, NOISE-SOM and NOISE-ROSOM as explicit
 ;; arguments on every call (plus INPUT itself, never read from (input
 ;; rosom)) -- unlike SOM's LEARN, which reads all of its own equivalents
 ;; (RADIUS, LEARN-FACT) off the instance. Now a proper LEARN method: the
@@ -344,7 +340,7 @@ signature de SOM, sont ignores."
         (radius (radius self))
         (learn (learn-fact self))
         (entrainement-rate (entrainement-rate self))
-        ;; TEMP-SOM, TEMP-ROSOM, CONTENT-ON, CONTEXT-ON : lus par ROSOM-GAGNANT
+        ;; NOISE-SOM, NOISE-ROSOM, CONTENT-ON, CONTEXT-ON : lus par ROSOM-GAGNANT
         (verbose (verbose self)))
   (let ((netrosom (net rosom))
 	(n (cadr (topology rosom))) ;(n (array-dimension (car netrosom) 0))
@@ -503,7 +499,7 @@ signature de SOM, sont ignores."
 ;;;; VITESSE-CADENCE a 0 (ages et etats avancent toujours).
 ;;;; Entrainement (doc/rosom-et-rsom.md, section 5) : sans bruit, la cadence se
 ;;;; fige des que le cycle est un nombre entier de pas (chaque gagnant a alors
-;;;; exactement l'age A_K, et dT = 0) ; avec BRUIT-POIDS 0.01, l'experience de la
+;;;; exactement l'age A_K, et dT = 0) ; avec TEMPERATURE 0.01, l'experience de la
 ;;;; figure 4 (36 cellules, 23 points) finit a des cycles de 22 a 29. La suite
 ;;;; des gagnants a une periode de 1/T + 1 pas (eq. 3, 5, 6).
 
@@ -582,7 +578,7 @@ etats, poids. Range le gagnant dans WINNER ; rend SELF."
         ;; (9-10) poids
         (let ((beta (* (learn-fact self) e))
               (sigma (* (radius self) e))
-              (v (bruit-poids self))
+              (v (or (temperature self) 0.0))   ; bruit blanc dans [-v, v], garde dans les poids
               (pos-g (2d g n)))
           (when (or (plusp beta) (plusp v))
             (loop for c in (car (net self)) for x in (cadr (net self)) for k from 0

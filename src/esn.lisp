@@ -23,11 +23,11 @@
 ;;;;   - GENERER fait tourner le reseau en boucle fermee (sa sortie devient son
 ;;;;     entree) : prediction libre d'une serie.
 ;;;;
-;;;;   - Bruit (doc/bruit.md), a chaque pas de RUN-ESN et de LEARN : NET-TEMP
+;;;;   - Hasard (doc/temperature.md), a chaque pas de RUN-ESN et de LEARN : TEMPERATURE
 ;;;;     sur les connexions (chaque poids de W-IN, chaque connexion existante de W,
-;;;;     et W-OUT a la lecture, recoit un tirage uniforme entre -NET-TEMP et
-;;;;     +NET-TEMP, pour ce pas seulement) ; TEMP sur la sortie (chaque valeur lue
-;;;;     recoit un bruit gaussien d'ecart type TEMP : la lecture est lineaire).
+;;;;     et W-OUT a la lecture, recoit un tirage uniforme entre -TEMPERATURE et
+;;;;     +TEMPERATURE, pour ce pas seulement) ; NOISE sur la sortie (chaque valeur lue
+;;;;     recoit un bruit gaussien d'ecart type NOISE : la lecture est lineaire).
 ;;;;     Nuls par defaut : rien n'est tire.
 ;;;;
 ;;;; Non fait : SAVE, vue GUI, serveurs UDP/OSC, retour de la sortie vers le
@@ -182,21 +182,21 @@ les poids (W-IN, W, et W-OUT)."
           (epoch self) 0))
   self)
 
-(defun esn-bruit (self)
-  "L'amplitude du bruit des connexions, NET-TEMP, en double ; 0 si nul ou NIL."
-  (let ((p (net-temp self)))
+(defun esn-temperature (self)
+  "TEMPERATURE, l'agitation des connexions, en double ; 0 si nul ou NIL."
+  (let ((p (temperature self)))
     (if (and p (plusp p)) (coerce p 'double-float) 0d0)))
 
 (defun esn-avancer (self entree)
   "Un pas du reservoir sur ENTREE (liste ou vecteur de IN-SIZE nombres). Avec
-NET-TEMP, chaque poids de W-IN et chaque connexion de W recoit, pour ce pas, un
-tirage uniforme entre -NET-TEMP et +NET-TEMP."
+TEMPERATURE, chaque poids de W-IN et chaque connexion de W recoit, pour ce pas, un
+tirage uniforme entre -TEMPERATURE et +TEMPERATURE."
   (let* ((n (taille self))
          (x (etat-reservoir self))
          (win (w-in self))
          (res (w-res self))
          (a (coerce (fuite self) 'double-float))
-         (b (esn-bruit self))
+         (b (esn-temperature self))
          (nouveau (make-array n :element-type 'double-float)))
     (declare (type esn-vecteur x nouveau) (type esn-matrice win) (type double-float a b))
     (flet ((w (p) (declare (type double-float p))
@@ -226,11 +226,11 @@ tirage uniforme entre -NET-TEMP et +NET-TEMP."
     z))
 
 (defun esn-lire (self z)
-  "W-OUT . Z, en liste. Avec NET-TEMP, chaque poids de W-OUT recoit pour ce pas
-un tirage uniforme entre -NET-TEMP et +NET-TEMP ; avec TEMP, chaque valeur lue un
-bruit gaussien d'ecart type TEMP."
-  (let ((wo (w-out self)) (d (esn-dimension self)) (b (esn-bruit self))
-        (temp (temp self)))
+  "W-OUT . Z, en liste. Avec TEMPERATURE, chaque poids de W-OUT recoit pour ce pas
+un tirage uniforme entre -TEMPERATURE et +TEMPERATURE ; avec NOISE, chaque valeur lue un
+bruit gaussien d'ecart type NOISE."
+  (let ((wo (w-out self)) (d (esn-dimension self)) (b (esn-temperature self))
+        (bruit (noise self)))
     (declare (type esn-matrice wo) (type esn-vecteur z) (type double-float b))
     (loop for k from 0 below (out-size self)
           collect (let ((s 0d0))
@@ -238,8 +238,8 @@ bruit gaussien d'ecart type TEMP."
                     (if (zerop b)
                         (dotimes (j d) (incf s (* (aref wo k j) (aref z j))))
                         (dotimes (j d) (incf s (* (+ (aref wo k j) (* b (- (random 2d0) 1d0))) (aref z j)))))
-                    (if (and temp (plusp temp))
-                        (+ s (* (coerce temp 'double-float) (tirage-normal)))
+                    (if (and bruit (plusp bruit))
+                        (+ s (* (coerce bruit 'double-float) (tirage-normal)))
                         s)))))
 
 (defgeneric run-esn (self &key in)

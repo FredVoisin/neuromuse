@@ -15,7 +15,7 @@
 ;;;;     positions : c'est exactement le partage des poids), WITH-BIAS (biais
 ;;;;     = entrée constante à 1, comme PERCEPTRON), DOT-PRODUCT,
 ;;;;     ADD-TWO-VECTORS, SUBSTRACT-2-VECTORS, MULTIPLY-2-VECTORS,
-;;;;     MULTIPLY-VECTOR, MAKE-LISTARRAY, NOISE (NET-TEMP), TEMP-VALUE (TEMP),
+;;;;     MULTIPLY-VECTOR, MAKE-LISTARRAY, TEMPERATURE (poids agités), NOISE-VALUE (bruit des sorties),
 ;;;;     CHECK-ERROR, RANDOM-LISTARRAY (initialisation, comme le transformer),
 ;;;;     LOGISTIC/LINEAR/RELU (RELU ajoutée pour ce fichier : la
 ;;;;     fonction phi de Fukushima), GAUSSIAN-HAT et EUCLIDIAN (poids fixes
@@ -360,11 +360,11 @@ grille de rangées de même longueur dont chaque case a IN-SIZE canaux
   self)
 
 (defun executer (self in)
-  "Propage IN (défaut (input self)) avec les poids bruités par NET-TEMP,
+  "Propage IN (défaut (input self)) avec les poids agités par TEMPERATURE,
 garde les cartes et rend (output self)."
   (let ((entree (or in (input self))))
     (check-shape self :input entree)
-    (let ((cartes (propager-couches self (noise self (net-temp self))
+    (let ((cartes (propager-couches self (temperature self (temperature self))
                             (carte-depuis-entree entree (dimension self)))))
       (setf (cartes self) cartes)
       (conclure-sortie self (car (last cartes))))))
@@ -612,10 +612,10 @@ quelles ou citées :
 
 (defmethod conclure-sortie ((self lenet) carte)
   (let ((y (carte-positions carte)))
-    ;; temperature de sortie, comme le transformer : chaque valeur est
-    ;; remplacee par du hasard avec la probabilite TEMP
-    (when (and (temp self) (plusp (temp self)))
-      (setf y (mapcar #'(lambda (yt) (mapcar #'(lambda (o) (if (temp-value (temp self)) (random 1.0) o)) yt))
+    ;; bruit de sortie, comme le transformer : chaque valeur est
+    ;; remplacee par du hasard avec la probabilite NOISE
+    (when (and (noise self) (plusp (noise self)))
+      (setf y (mapcar #'(lambda (yt) (mapcar #'(lambda (o) (if (noise-value (noise self)) (random 1.0) o)) yt))
                       y)))
     (setf (outputs self) y
           (output self) (car (last y)))
@@ -679,7 +679,7 @@ Rend l'erreur, somme des CHECK-ERROR de chaque position de sortie."
   (let* ((entree (or in (input self)))
          (learn (learn-fact self))
          (radius (radius self))
-         (net (noise self (* learn (net-temp self))))
+         (net (temperature self (* learn (temperature self))))
          (specs (coerce (couches-effectives self) 'vector)))
     (check-shape self :input entree :goal (goal self))
     (setf (previous self) (net self))
@@ -885,10 +885,10 @@ comme chez Fukushima."
 
 (defmethod conclure-sortie ((self neocognitron) carte)
   (let ((positions (carte-positions carte)))
-    ;; temperature de sortie, comme le lenet : chaque reponse est remplacee par
-    ;; du hasard entre 0 et 1 avec la probabilite TEMP (doc/bruit.md)
+    ;; bruit de sortie, comme le lenet : chaque reponse est remplacee par
+    ;; du hasard entre 0 et 1 avec la probabilite NOISE (doc/temperature.md)
     (setf (outputs self) positions
-          (output self) (remplacer-au-hasard (apply #'mapcar #'max positions) (temp self)
+          (output self) (remplacer-au-hasard (apply #'mapcar #'max positions) (noise self)
                                              (lambda () (random 1.0))))
     (output self)))
 
@@ -956,7 +956,7 @@ représentants de chaque couche S (ou de la seule COUCHE-APPRISE).
         (renforces 0))
     (check-shape self :input entree)
     (multiple-value-bind (cartes caches)
-        (propager-couches self (noise self (* (learn-fact self) (net-temp self)))
+        (propager-couches self (temperature self (* (learn-fact self) (temperature self)))
                   (carte-depuis-entree entree (dimension self)))
       (setf (previous self) (net self)
             (net self) (loop for spec in (couches self)

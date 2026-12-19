@@ -91,7 +91,7 @@ Elman by default: its recurrent feedback comes from a hidden layer's activation.
 XOR is the canonical test: a simple problem that proves backpropagation and hidden layers actually work.
 With only 2 hidden units and a fixed presentation order, plain backprop on XOR is a textbook case for
 getting stuck in a symmetric local minimum — the snippet below seeds the random state, uses 3 hidden
-units, and jitters the weights a little (`net-temp`) during training to reliably escape it; see
+units, and jitters the weights a little (`temperature`) during training to reliably escape it; see
 [EXAMPLES.md](doc/EXAMPLES.md) for the unabridged story, including what goes wrong without these.
 
 ```lisp
@@ -105,10 +105,10 @@ units, and jitters the weights a little (`net-temp`) during training to reliably
 (setf *random-state* (sb-ext:seed-random-state 123))
 (make-mlp xor 2 1 3)
 
-;; 3. Configure and train: learn-fact is the learning rate, net-temp a
+;; 3. Configure and train: learn-fact is the learning rate, temperature a
 ;;    little synaptic noise that helps backprop escape XOR's local minima.
 (setf (learn-fact xor) 0.4
-      (net-temp xor) 0.05)
+      (temperature xor) 0.05)
 
 (dotimes (epoch 20000)
   (dotimes (i (length *xor-in*))
@@ -116,9 +116,9 @@ units, and jitters the weights a little (`net-temp`) during training to reliably
           (goal xor) (nth i *xor-goal*))
     (learn xor)))
 
-;; 4. Test (net-temp back to 0 first, or run-mlp would jitter the weights
+;; 4. Test (temperature back to 0 first, or run-mlp would jitter the weights
 ;;    it reads)
-(setf (net-temp xor) 0)
+(setf (temperature xor) 0)
 (dolist (input *xor-in*)
   (setf (input xor) input)
   (run-mlp xor)
@@ -214,6 +214,7 @@ live in the Ltk window. MLP, SOM and transformer networks can be driven in real 
 - `som`: optional STDP. `perceptron`: margin rule (`:calcraft`). MIDI file writing.
 - **State of a network at each step** (`info`, `info-mesures`, `info-max` on every network): binary entropy, spread, activity and saturation of each layer, recorded after each `run` and `learn` when asked for, read by the agent that embeds the network ([doc](doc/info-etat.md), in French). Off by default; learning and play are unchanged bit for bit.
 - **Observers**: `observateur` is now a mode of `agent` (`(make-agent :mode :observateur)`), and any network can carry its own observers (`ajouter-observateur`), which measure the surprise, uncertainty and predictive information of its states at each step: a network that observes itself ([doc](doc/dynamique-information.md), in French). The generic `symboliser` turns an event or a network into a symbol. The pure information-theory code (information dynamics, layer measures) now lives in `src/information.lisp`.
+- **`temperature` and `noise`** replace `net-temp` and `temp` in every class and in `agent`: temperature acts on the connections, noise on the outputs ([doc](doc/temperature.md), in French). **The old names are gone**: v2026.12.2 is the last backward-compatible release. `tools/convertir-temp.lisp` converts networks saved by earlier versions.
 
 **October 2026** — Major updates : architectures and methods (learn, etc) generalized and unified. New architectures. Matrix computation optimized. Neural nets explicitely as graphs, with export to .dot ([graphviz](https://graphviz.org/)) format. OpenSoundControl layer.
 

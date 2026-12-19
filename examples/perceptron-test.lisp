@@ -158,14 +158,14 @@
 ;; (souvent plus de 1000 époques, cf. (stop chiffres-b)). Un taux d'erreur nul
 ;; n'étant jamais garanti avec une sortie stochastique, on tolère ici 10 %.
 (setf (out-fun chiffres-b) #'boltzmann
-      (temp chiffres-b) 1.0
+      (noise chiffres-b) 1.0
       (learn-fact chiffres-b) 0.01
       (target-error chiffres-b) 0.1)
 
 (train-perceptron chiffres-b *chiffres* *chiffres-buts* :verbose t)
 
 ;; à température plus basse, la réponse est plus stable
-(setf (temp chiffres-b) 0.2)
+(setf (noise chiffres-b) 0.2)
 
 (run-perceptron chiffres-b :in #(0 1 1 1 1
                                  0 0 0 0 0

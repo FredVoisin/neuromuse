@@ -23,8 +23,7 @@
                        :size *pinson-som-size* :input *pinson-som-input*)
   (setf (learn-fact pinson-som) .4
         (radius pinson-som) 3
-        (temp pinson-som) 0.0
-	(net-temp pinson-som) 0.05))
+        (temperature pinson-som) 0.05))
 
 (defun all-pinson-vectors ()
   "Les vecteurs des 3 chants de *PINSON-CHANTS*, mis bout a bout."
@@ -134,7 +133,7 @@ l'etat courant de NET (pas de reentrainement declenche ici) :
 
 ;;APPRENTISSAGE 3
 (setf (learn-fact pinson-som) .2)
-(setf (net-temp pinson-som) .0)
+(setf (temperature pinson-som) .0)
 (train-pinson-som :epochs 300)
 (dolist (frame (car *pinson-chants*))
 	     (setf (input pinson-som) (coerce frame 'vector))

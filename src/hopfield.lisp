@@ -45,7 +45,7 @@
 ;;;       |-- hopfield-creux        regle du perceptron, petit monde
 ;;;       |   `-- hopfield-sequence Hebb asymetrique : suites
 ;;;       |-- hopfield-moderne      memoire dense : rappel par attention
-;;;       |-- hopfield-boltzmann    rappel stochastique a temperature
+;;;       |-- hopfield-boltzmann    rappel stochastique (Boltzmann)
 ;;;       `-- hopfield-continu      sorties 0..1, points fixes par regle delta
 
 (defclass memoire-associative (ann)
@@ -187,19 +187,19 @@ SELF, comme tout LEARN."
 
 (defun poids-rappel (self)
   "Les poids d'un rappel de SELF (memoire associative) : (NET SELF) lui-meme si
-NET-TEMP est nul, sinon une copie dont chaque connexion existante (poids non nul)
-recoit un bruit uniforme entre -NET-TEMP et +NET-TEMP, tire a chaque appel (cf.
-BRUITER-CONNEXIONS ; doc/bruit.md). Les poids appris ne changent pas."
-  (bruiter-connexions (net self) (net-temp self)))
+TEMPERATURE est nulle, sinon une copie dont chaque connexion existante (poids non nul)
+recoit un tirage uniforme entre -TEMPERATURE et +TEMPERATURE, refait a chaque appel
+(doc/temperature.md). Les poids appris ne changent pas."
+  (temperature self (temperature self)))
 
 (defun bit-au-hasard () (random 2))
 
 (defmethod run-hopfield ((self hopfield) &key in)
   "Rappel a seuil binaire : pour chaque cellule i, (binary (sum_j NET[j][i]
 * IN[j])) -- IN par defaut (input self). Ecrit et renvoie (output self),
-meme convention que RUN-MLP/RUN-PERCEPTRON. Bruit (doc/bruit.md) : NET-TEMP sur
-les connexions (POIDS-RAPPEL), TEMP sur la sortie (chaque cellule tiree a pile ou
-face avec la probabilite TEMP)."
+meme convention que RUN-MLP/RUN-PERCEPTRON. Hasard (doc/temperature.md) : TEMPERATURE sur
+les connexions (POIDS-RAPPEL), NOISE sur la sortie (chaque cellule tiree a pile ou
+face avec la probabilite NOISE)."
   (check-shape self :input (or in (input self)))
   ;; IN en vecteur une fois pour toutes : lu par ELT dans la double boucle, une
   ;; liste (celle que BIPOLAIRE rend pour HOPFIELD-CREUX et ses sous-classes)
@@ -217,7 +217,7 @@ face avec la probabilite TEMP)."
                             do (setf s (+ s (* (aref tnet j i) (aref input j)))))
                       s))
             v))
-    (setf (output self) (remplacer-au-hasard (coerce (nreverse v) 'vector) (temp self) #'bit-au-hasard))))
+    (setf (output self) (remplacer-au-hasard (coerce (nreverse v) 'vector) (noise self) #'bit-au-hasard))))
 
 ;;; ------------------------------------------------------------------
 ;;; HOPFIELD-CREUX : regle du perceptron, connexions clairsemees « petit monde »
@@ -409,9 +409,9 @@ Ramsauer et al. 2021) : le rappel est une couche d'attention sur les motifs."))
     (setf (output self)
           (if (null (motifs self))
               (coerce in 'vector)
-              ;; NET-TEMP : les motifs gardes sont les poids de cette couche
-              ;; d'attention, bruites a chaque appel (doc/bruit.md)
-              (let* ((motifs (if (plusp (net-temp self)) (noise (motifs self) (net-temp self)) (motifs self)))
+              ;; TEMPERATURE : les motifs gardes sont les poids de cette couche
+              ;; d'attention, agites a chaque appel (doc/temperature.md)
+              (let* ((motifs (temperature (motifs self) (temperature self)))
                      (x (bipolaire in))
                      (p (softmax (mapcar (lambda (m) (* (beta self) (dot-product m x))) motifs))))
                 (remplacer-au-hasard
@@ -420,7 +420,7 @@ Ramsauer et al. 2021) : le rappel est une couche d'attention sur les motifs."))
                                   (binary (loop for pm in p for xi in colonne sum (* pm xi))))
                                 motifs)
                          'vector)
-                 (temp self) #'bit-au-hasard))))))
+                 (noise self) #'bit-au-hasard))))))
 
 (defmethod edges ((self hopfield-moderne))
   "Les poids de Hebb equivalents, somme_mu x_mu,i x_mu,j / N (un arc par paire,
@@ -497,25 +497,25 @@ etant un RUN-HOPFIELD (synchrone) : la suite rejouee."
 ;;; apprentissage de Hebb (LEARN de HOPFIELD, herite), mais chaque cellule,
 ;;; mise a jour dans un ordre aleatoire, prend +1 avec la probabilite
 ;;;     p = 1 / (1 + exp(-2 h_i / T))
-;;; (BOLTZMANN-DISTR de maths.lisp, via BOLTZMANN), T = (TEMP SELF), la
-;;; temperature heritee d'ANN. T = 0 : le seuil deterministe ; T faible : le
+;;; (BOLTZMANN-DISTR de maths.lisp, via BOLTZMANN), T = (NOISE SELF), le
+;;; bruit herite d'ANN, que la litterature appelle ici temperature. T = 0 : le seuil deterministe ; T faible : le
 ;;; motif appris le plus proche, avec quelques ecarts ; T forte : des
 ;;; variations de plus en plus libres. ECHANTILLONNER donne une suite d'etats,
-;;; avec en option une suite de temperatures (recuit simule).
+;;; avec en option une suite de valeurs du bruit (recuit simule).
 
 (defclass hopfield-boltzmann (hopfield)
   ((name :initform 'hopfield-boltzmann))
-  (:documentation "Hopfield stochastique a temperature (TEMP) : un generateur de
+  (:documentation "Hopfield stochastique, de temperature de Boltzmann NOISE : un generateur de
 variations autour des motifs appris."))
 
 (defmethod run-hopfield ((self hopfield-boltzmann) &key in)
-  "Un balayage asynchrone, dans un ordre aleatoire, a la temperature (TEMP
-SELF). Rend un vecteur 0/1."
+  "Un balayage asynchrone, dans un ordre aleatoire, au bruit (NOISE SELF),
+la temperature de Boltzmann. Rend un vecteur 0/1."
   (let* ((in (or in (input self)))
          (s (coerce (bipolaire in) 'vector))
          (n (in-size self))
          (net (poids-rappel self))
-         (temp (or (temp self) 0)))
+         (bruit (or (noise self) 0)))
     (check-shape self :input in)
     (dolist (i (let ((ordre (loop for i below n collect i)))
                  (loop for k from (1- n) downto 1
@@ -523,25 +523,25 @@ SELF). Rend un vecteur 0/1."
                  ordre))
       (let ((h (loop for j below n unless (= i j) sum (* (aref net j i) (aref s j)))))
         (setf (aref s i)
-              (cond ((plusp temp) (if (= 1 (boltzmann (* 2 h) :temp temp)) 1 -1))
+              (cond ((plusp bruit) (if (= 1 (boltzmann (* 2 h) :noise bruit)) 1 -1))
                     ((plusp h) 1)
                     ((minusp h) -1)
                     (t (aref s i))))))
     (setf (output self) (map 'vector (lambda (x) (if (plusp x) 1 0)) s))))
 
-(defmethod echantillonner ((self hopfield-boltzmann) depart n &key temperatures)
+(defmethod echantillonner ((self hopfield-boltzmann) depart n &key bruits)
   "N balayages a partir du motif DEPART (0/1) : la liste des etats (vecteurs
-0/1). TEMPERATURES, une liste : la temperature de chaque balayage (la
-derniere est gardee ensuite) -- un recuit si elle decroit ; (TEMP SELF) est
-retablie a la fin."
+0/1). BRUITS, une liste : le bruit de chaque balayage (le
+dernier est garde ensuite) -- un recuit si elle decroit ; (NOISE SELF) est
+retabli a la fin."
   (let ((etat (coerce depart 'vector))
-        (t0 (temp self)))
+        (t0 (noise self)))
     (unwind-protect
          (loop for k below n
-               do (when temperatures
-                    (setf (temp self) (nth (min k (1- (length temperatures))) temperatures)))
+               do (when bruits
+                    (setf (noise self) (nth (min k (1- (length bruits))) bruits)))
                collect (setf etat (run-hopfield self :in etat)))
-      (setf (temp self) t0))))
+      (setf (noise self) t0))))
 
 ;;; ------------------------------------------------------------------
 ;;; HOPFIELD-CONTINU : neurones a sortie graduee (Hopfield 1984), motifs
@@ -629,9 +629,9 @@ le motif doit devenir un point fixe. Renvoie SELF."
 (defmethod run-hopfield ((self hopfield-continu) &key in)
   "Rappel : la dynamique continue depuis IN (valeurs entre 0 et 1), jusqu'a un
 point fixe (TOLERANCE) ou ITERATIONS pas. Rend l'etat final (vecteur) et le
-nombre de pas. Bruit (doc/bruit.md) : NET-TEMP sur les connexions, tire une fois
-pour toute la relaxation ; TEMP sur l'etat final (chaque cellule remplacee, avec
-la probabilite TEMP, par une valeur au hasard entre 0 et 1)."
+nombre de pas. Hasard (doc/temperature.md) : TEMPERATURE sur les connexions, tire une fois
+pour toute la relaxation ; NOISE sur l'etat final (chaque cellule remplacee, avec
+la probabilite NOISE, par une valeur au hasard entre 0 et 1)."
   (let ((v (coerce (or in (input self)) 'list))
         (net (poids-rappel self)))
     (check-shape self :input v)
@@ -641,7 +641,7 @@ la probabilite TEMP, par une valeur au hasard entre 0 et 1)."
                       (ecart (reduce #'max (mapcar (lambda (a b) (abs (- a b))) suivant v))))
                  (setf v suivant)
                  (when (< ecart (tolerance self)) (return (1+ k)))))))
-      (values (setf (output self) (remplacer-au-hasard (coerce v 'vector) (temp self) (lambda () (random 1.0))))
+      (values (setf (output self) (remplacer-au-hasard (coerce v 'vector) (noise self) (lambda () (random 1.0))))
               k))))
 
 (defmethod rappeler ((self hopfield-continu) motif &key pas)
@@ -676,8 +676,8 @@ Fonction de Lyapunov de la dynamique seulement si W est symetrique (SYMETRIQUE).
 ;(make-hopfield hm 64 :class 'hopfield-moderne :beta 1.0)   ; puis LEARN par motif
 ;(make-hopfield hs 64 :class 'hopfield-sequence)
 ;(apprendre-suite hs (list m1 m2 m3 m4) :boucle t) (rejouer hs m1 8)
-;(make-hopfield hb 64 :class 'hopfield-boltzmann :temp .5)  ; puis LEARN par motif
-;(echantillonner hb m1 20 :temperatures '(2 1.5 1 .7 .5 .3 .1 0))
+;(make-hopfield hb 64 :class 'hopfield-boltzmann :noise .5)  ; puis LEARN par motif
+;(echantillonner hb m1 20 :bruits '(2 1.5 1 .7 .5 .3 .1 0))
 ;(make-hopfield hk 50 :class 'hopfield-continu :gain 4.0)
 ;(learn-motifs hk motifs-continus :passes 300)   ; valeurs entre 0 et 1
 ;(rappeler hk motif-partiel)                     ; -> le motif complete

@@ -41,7 +41,7 @@ This creates a multi-layer perceptron with:
 ```lisp
 (let ((net xor))
   (setf (learn-fact net) 0.4
-        (temp net) 0.1
+        (noise net) 0.1
         (verbose net) t
         (threshold net) 0.1
         (input net) (car *xor-in*)
@@ -49,10 +49,10 @@ This creates a multi-layer perceptron with:
 ```
 
 - **`learn-fact`** (learning rate): Controls how much weights change per epoch. Default is 0.0 (no learning), so you must set it.
-- **`temp`** (temperature): *Not* what it sounds like — `logistic`'s `:temp` makes a neuron output pure
-  `(random 1.0)` noise with probability `temp` on every call (see `temp-value` in `src/maths.lisp`), it
-  doesn't nudge gradients to help escape local minima. `net-temp` (jittering the *weights* a little
-  during training) is the one that actually helps with that — see the box below.
+- **`noise`** (output noise): `logistic`'s `:noise` makes an output neuron return pure
+  `(random 1.0)` noise with probability `noise` on every call (see `noise-value` in `src/maths.lisp`), it
+  doesn't nudge gradients to help escape local minima. `temperature` (jittering the *weights* a little
+  during training, see [temperature.md](temperature.md)) is the one that actually helps with that — see the box below.
 - **`verbose`**: Print progress during training.
 - **`threshold`**: Stop training when error drops below this.
 - **`hidden-fun`** / **`out-fun`** (transfer functions of the hidden layers / of the output, `#'logistic`
@@ -148,7 +148,7 @@ epochs, it simply never converges, for any of several random seeds tried.
 **2. Two hidden units, no noise, fixed presentation order: XOR's classic local minimum.** Whatever the
 stopping rule, an even more direct experiment shows the real obstacle: train a network for a large
 fixed number of epochs (20,000), cycling through the 4 patterns in the same order every time, with no
-`net-temp` jitter, and print the raw outputs instead of rounding them. Tried across 7 different
+`temperature` jitter, and print the raw outputs instead of rounding them. Tried across 7 different
 `sb-ext:seed-random-state` seeds (1, 2, 3, 7, 42, 99, 123) with 2 hidden units, and again across 8 seeds
 (same list plus 2024) with 3 — checked in both cases to actually produce distinct initial weight
 matrices, not a seeding artifact — *every single run* gets `(0 0)` confidently right and then gets
@@ -161,7 +161,7 @@ XOR's own truth table is invariant under, so the fixed point is a genuine attrac
 More epochs alone don't help once a run is caught in it.
 
 **The fix** used in the README's Quick Start (verified to reproduce byte-for-byte across independent
-runs, taking well under a second): a third hidden unit, a little synaptic noise via `net-temp` during
+runs, taking well under a second): a third hidden unit, a little synaptic noise via `temperature` during
 training to perturb the network out of the symmetric saddle, a fixed number of training epochs instead
 of a per-epoch error threshold, and a seeded random state so the exact same run — and the exact promised
 output — happens every time on SBCL:
@@ -170,16 +170,16 @@ output — happens every time on SBCL:
 (setf *random-state* (sb-ext:seed-random-state 123))
 (make-mlp xor 2 1 3)
 (setf (learn-fact xor) 0.4
-      (net-temp xor) 0.05)
+      (temperature xor) 0.05)
 (dotimes (epoch 20000)
   (dotimes (i (length *xor-in*))
     (setf (input xor) (nth i *xor-in*)
           (goal xor) (nth i *xor-goal*))
     (learn xor)))
-(setf (net-temp xor) 0)  ; run-mlp jitters weights by net-temp too — turn it off before testing
+(setf (temperature xor) 0)  ; run-mlp jitters weights by temperature too — turn it off before testing
 ```
 
-Of 10 seeds tried with 3 hidden units and `net-temp .05`, 4 converged correctly and 6 didn't — seed
+Of 10 seeds tried with 3 hidden units and `temperature .05`, 4 converged correctly and 6 didn't — seed
 `123` is simply one of the ones that does, picked and hard-coded for reproducibility, not because 3
 hidden units reliably solves the underlying problem in general.
 

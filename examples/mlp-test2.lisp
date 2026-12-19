@@ -34,7 +34,7 @@
 (let ((mlp accel641))
   (setf
    (learn-fact mlp) .4
-   (temp mlp) .1
+   (noise mlp) .1
    (verbose mlp) t
    (threshold mlp) .1
    (verbose mlp) 'T
@@ -131,7 +131,7 @@
 ;; Don't forget to make the MLP learn your own accelerometer values !)
 
 ;; Set the temperature to 0 for better detection !
-(setf (temp accel641) 0)
+(setf (noise accel641) 0)
 
 ;; The following part of the code would be formalized latter to be more user friendly
 ;; (agent architecture developped).

@@ -9,42 +9,42 @@
 
 ;;; Fonctions de transfert
 
-(defgeneric binary (x &key thresh temp learn slope)
+(defgeneric binary (x &key thresh noise learn slope)
   (:documentation "valeur binaire de x"))
 
-(defmethod binary ((x number) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod binary ((x number) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (if (<= x thresh)
     0 1))
 
-(defmethod binary ((x list) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod binary ((x list) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (mapcar #'(lambda (a) (binary a :thresh thresh)) x))
 
-(defmethod binary ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod binary ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (dotimes (i (length x) x)
     (setf (aref x i) (binary (aref x i) :thresh thresh))))
 
-(defgeneric sign (x &key thresh temp learn slope)
+(defgeneric sign (x &key thresh noise learn slope)
   (:documentation "signe de x"))
 
-(defmethod sign ((x number) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod sign ((x number) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (if (<= x thresh)
     -1 1))
 
-(defmethod sign ((x list) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod sign ((x list) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (mapcar #'(lambda (a) (sign a :thresh thresh)) x))
 
-(defmethod sign ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope nil))
-  (declare (ignore learn temp slope))
+(defmethod sign ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope nil))
+  (declare (ignore learn noise slope))
   (dotimes (i (length x) x)
     (setf (aref x i) (sign (aref x i) :thresh thresh))))
 
-(defun temp-value (temp)
-  (if temp (if (< (random 1.0) temp) t nil) nil))
+(defun noise-value (noise)
+  (if noise (if (< (random 1.0) noise) t nil) nil))
 
 ;; En simple precision, exp deborde au-dela de 88,7 (FLOATING-POINT-OVERFLOW
 ;; sous SBCL, pas l'infini) : 1/(1 + exp(-z)) echouait des z < -88, sous un
@@ -57,31 +57,31 @@
       (let ((e (exp z))) (/ e (+ 1 e)))
       (/ 1 (+ 1 (exp (- z))))))
 
-(defgeneric logistic (x &key thresh temp learn slope)
+(defgeneric logistic (x &key thresh noise learn slope)
   (:documentation "Fonction 'logisitic' de x, ie. sigmoide a probabilite gaussienne."))
 
-(defmethod logistic ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod logistic ((x number) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
-  (if temp
-    (let ((temp-v (temp-value temp)))
-      (if temp-v
+  (if noise
+    (let ((noise-v (noise-value noise)))
+      (if noise-v
         (random 1.0)
         (logistique-stable (/ (- x thresh) slope))))
     (logistique-stable (/ (- x thresh) slope))))
 
-(defmethod logistic ((x list) &key (thresh 0) (temp 0) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (logistic a :slope slope :thresh thresh :temp temp :learn learn)) x))
+(defmethod logistic ((x list) &key (thresh 0) (noise 0) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (logistic a :slope slope :thresh thresh :noise noise :learn learn)) x))
 
-(defmethod logistic ((x vector) &key (thresh 0) (temp 0) (learn nil) (slope 1))
+(defmethod logistic ((x vector) &key (thresh 0) (noise 0) (learn nil) (slope 1))
   (dotimes (i (length x) x)
-    (setf (aref x i) (logistic (aref x i) :slope slope :thresh thresh :temp temp :learn learn))))
+    (setf (aref x i) (logistic (aref x i) :slope slope :thresh thresh :noise noise :learn learn))))
 
-(defgeneric sigmoide (x &key thresh temp learn slope)
+(defgeneric sigmoide (x &key thresh noise learn slope)
   (:documentation "Fonction sigmoide de x"))
 
-(defmethod sigmoide ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod sigmoide ((x number) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
-  (if (temp-value temp)
+  (if (noise-value noise)
       (random 1.0)
       (let ((z (/ (- x thresh) slope)))
         ;; exp(z)/(exp(z) + exp(-z)) = logistique(2z) : meme formule qu'avant
@@ -90,46 +90,46 @@
             (/ (exp z) (+ (exp z) (exp (- z))))
             (logistique-stable (* 2 z))))))
 
-(defmethod sigmoide ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (sigmoide a :slope slope :thresh thresh :temp temp :learn learn)) x))
+(defmethod sigmoide ((x list) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (sigmoide a :slope slope :thresh thresh :noise noise :learn learn)) x))
 
-(defmethod sigmoide ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod sigmoide ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (dotimes (i (length x) x)
-    (setf (aref x i) (sigmoide (aref x i) :slope slope :thresh thresh :temp temp :learn learn))))
+    (setf (aref x i) (sigmoide (aref x i) :slope slope :thresh thresh :noise noise :learn learn))))
 
-(defgeneric linear (x &key thresh temp learn slope)
+(defgeneric linear (x &key thresh noise learn slope)
   (:documentation "Valeur lineaire de x = slope . x - thresh."))
 
-(defmethod linear ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod linear ((x number) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
-  (if (temp-value temp)
+  (if (noise-value noise)
       (random 1.0)
       (- (* slope x) thresh)))
 
-(defmethod linear ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (linear a :thresh thresh :slope slope :temp temp :learn learn)) x))
+(defmethod linear ((x list) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (linear a :thresh thresh :slope slope :noise noise :learn learn)) x))
 
-(defmethod linear ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod linear ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
   (dotimes (i (length x) x)
     (setf (aref x i) (linear (aref x i) :thresh thresh :slope slope))))
 
-(defgeneric relu (x &key thresh temp learn slope)
+(defgeneric relu (x &key thresh noise learn slope)
   (:documentation "Rectification (« ReLU ») de x : max(0, slope . x - thresh).
 C'est aussi la fonction phi du neocognitron de Fukushima (1980), cf.
 src/cnn.lisp. Pure, y compris sur un vecteur (contrairement a LINEAR)."))
 
-(defmethod relu ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod relu ((x number) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
-  (if (temp-value temp)
+  (if (noise-value noise)
       (random 1.0)
       (max 0.0 (- (* slope x) thresh))))
 
-(defmethod relu ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
+(defmethod relu ((x list) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (relu a :thresh thresh :slope slope :noise noise :learn learn)) x))
 
-(defmethod relu ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (map 'vector #'(lambda (a) (relu a :thresh thresh :slope slope :temp temp :learn learn)) x))
+(defmethod relu ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (map 'vector #'(lambda (a) (relu a :thresh thresh :slope slope :noise noise :learn learn)) x))
 
 (defun softplus-stable (z)
   "log(1 + exp(Z)) sans debordement ni perte : Z + log(1 + exp(-Z)) pour Z > 0,
@@ -138,48 +138,49 @@ exp(Z) sous -15 (ecart relatif < exp(Z)/2 < 2e-7)."
         ((< z -15) (exp z))
         (t (log (+ 1 (exp z))))))
 
-(defgeneric softplus (x &key thresh temp learn slope)
+(defgeneric softplus (x &key thresh noise learn slope)
   (:documentation "Version douce de RELU, memes arguments : log(1 + exp(slope . x - thresh)).
 Vaut RELU loin du seuil, arrondit l'angle (a peu pres la courbe frequence-courant
 d'un neurone bruite) ; sa derivee est la logistique, slope . sigma(slope . x - thresh),
 jamais nulle : pas de cellule « morte » (Dugas et al. 2001)."))
 
-(defmethod softplus ((x number) &key (thresh 0) (temp nil) (learn nil) (slope 1))
+(defmethod softplus ((x number) &key (thresh 0) (noise nil) (learn nil) (slope 1))
   (declare (ignore learn))
-  (if (temp-value temp)
+  (if (noise-value noise)
       (random 1.0)
       (softplus-stable (- (* slope x) thresh))))
 
-(defmethod softplus ((x list) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (softplus a :thresh thresh :slope slope :temp temp :learn learn)) x))
+(defmethod softplus ((x list) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (softplus a :thresh thresh :slope slope :noise noise :learn learn)) x))
 
-(defmethod softplus ((x vector) &key (thresh 0) (temp nil) (learn nil) (slope 1))
-  (map 'vector #'(lambda (a) (softplus a :thresh thresh :slope slope :temp temp :learn learn)) x))
+(defmethod softplus ((x vector) &key (thresh 0) (noise nil) (learn nil) (slope 1))
+  (map 'vector #'(lambda (a) (softplus a :thresh thresh :slope slope :noise noise :learn learn)) x))
 
-(defun boltzmann-distr (x temp &optional (thresh 0))
-  "Probabilite 1 / (1 + exp(-(X - THRESH)/TEMP)). A TEMP nulle, la marche :
+(defun boltzmann-distr (x temperature &optional (thresh 0))
+  "Probabilite 1 / (1 + exp(-(X - THRESH)/T)), T = TEMPERATURE. A T = 0, la marche :
 1 au-dessus du seuil, 0 en dessous, 1/2 au seuil (la temperature 1e-32
 d'avant donnait 1 et 1/2, mais debordait en dessous du seuil)."
-  (if (zerop temp)
+  (if (zerop temperature)
       (cond ((> x thresh) 1.0) ((< x thresh) 0.0) (t 0.5))
-      (logistique-stable (/ (- x thresh) temp))))
+      (logistique-stable (/ (- x thresh) temperature))))
 
-(defgeneric boltzmann (x &key thresh temp learn slope)
-  (:documentation "Distribution de Boltzmann de probabilite de x."))
+(defgeneric boltzmann (x &key thresh noise learn slope)
+  (:documentation "Cellule stochastique : 1 avec la probabilite de Boltzmann de x, sinon 0.
+NOISE, le bruit de la sortie, est ce que la litterature appelle ici la temperature T."))
 
-(defmethod boltzmann ((x number) &key (thresh 0) (temp 1.0) (learn nil) (slope 1))
+(defmethod boltzmann ((x number) &key (thresh 0) (noise 1.0) (learn nil) (slope 1))
   (declare (ignore learn slope))
   (let ((rho-jt (random 1.0))
-        (proba-j (boltzmann-distr (- x thresh) temp)))
+        (proba-j (boltzmann-distr (- x thresh) noise)))
     (if (<= proba-j rho-jt)
       0 1)))
 
-(defmethod boltzmann ((x vector) &key (thresh 0) (temp 1.0) (learn nil) (slope 1))
+(defmethod boltzmann ((x vector) &key (thresh 0) (noise 1.0) (learn nil) (slope 1))
   (dotimes (i (length x) x)
-    (setf (aref x i) (boltzmann (aref x i) :temp temp :thresh thresh :learn learn :slope slope))))
+    (setf (aref x i) (boltzmann (aref x i) :noise noise :thresh thresh :learn learn :slope slope))))
 
-(defmethod boltzmann ((x list) &key (thresh 0) (temp 1.0) (learn nil) (slope 1))
-  (mapcar #'(lambda (a) (boltzmann a :temp temp :thresh thresh :learn learn :slope slope)) x))
+(defmethod boltzmann ((x list) &key (thresh 0) (noise 1.0) (learn nil) (slope 1))
+  (mapcar #'(lambda (a) (boltzmann a :noise noise :thresh thresh :learn learn :slope slope)) x))
 
 (defgeneric softmax (x)
   (:documentation "Distribution de probabilite de X (liste ou vecteur) :
@@ -271,69 +272,63 @@ architecture de src/."))
       (dotimes (j (array-dimension value 1))
         (setf (aref clipped-matrix i j) (clip (aref value i j) :min min :max max))))))
 
-(defgeneric noise (data p)
-  (:documentation
-   "Noise : random variation into a range from plus to minus p for each value of data;
-    p must be included between 0 and 1. When data is of type ann, returns a noise variation
-    of the network values of the ann (i.e. : (noise (net ann) p))."))
+;;; NOISE et TEMPERATURE (doc/temperature.md ; generiques dans neuromuse-main.lisp).
+;;; Avec un seul argument, un reglage : (NOISE r), le bruit des sorties de r,
+;;; (TEMPERATURE r), l'agitation de ses connexions. Avec une amplitude P, un tirage :
+;;; (NOISE x p), la valeur, la liste ou le tableau X agite ; (TEMPERATURE r p), une
+;;; copie agitee des connexions de r. P nul ou NIL : la donnee elle-meme, sans tirage.
 
-(defmethod noise ((data t) (p null))
-  (values data))
+(defun amplitude-nulle-p (p)
+  (or (null p) (zerop p)))
 
-(defmethod noise ((data number) (p float))
-  (if (zerop p)
-      data
-      (let ((sig (* p (- (random 2.0) 1))))
-	(+ data sig))))
+(defmethod noise ((x t) &optional p)
+  (if (amplitude-nulle-p p)
+      x
+      (error "NOISE : pas de tirage pour ~S." x)))
 
-(defmethod noise ((data list) (p float))
-  (if (zerop p) data (mapcar #'(lambda (x) (noise x p)) data)))
+(defmethod noise ((x number) &optional p)
+  (if (amplitude-nulle-p p)
+      x
+      (+ x (* (float p) (- (random 2.0) 1)))))
 
-(defmethod noise ((data vector) (p float))
-  (if (zerop p) data (coerce (noise (coerce data 'list) p) 'vector)))
+(defmethod noise ((x list) &optional p)
+  (if (amplitude-nulle-p p) x (mapcar #'(lambda (v) (noise v p)) x)))
 
-(defmethod noise ((data neuron) (p float))
-  (if (zerop p) (net data) (noise (net data) p)))
+(defmethod noise ((x vector) &optional p)
+  (if (amplitude-nulle-p p) x (map 'vector #'(lambda (v) (noise v p)) x)))
 
-(defmethod noise ((data ann) (p number))
-  (if (zerop p) (net data) (noise (net data) p)))
+(defun agiter-tableau (x p tirer-p)
+  "Copie du tableau X ou chaque element qui verifie TIRER-P recoit le tirage de
+NOISE. Garde le type des elements s'il est flottant (un tableau de DOUBLE-FLOAT
+reste en double)."
+  (let* ((type (if (subtypep (array-element-type x) 'float) (array-element-type x) t))
+         (copie (make-array (array-dimensions x) :element-type type)))
+    (dotimes (k (array-total-size x) copie)
+      (let ((v (row-major-aref x k)))
+        (setf (row-major-aref copie k) (coerce (if (funcall tirer-p v) (noise v p) v) type))))))
 
-;;; Bruit pour les classes dont les poids ne sont pas des listes (dec. 2026,
-;;; doc/bruit.md) : NET-TEMP est le bruit des connexions, TEMP celui des sorties.
+(defmethod noise ((x array) &optional p)
+  (if (amplitude-nulle-p p) x (agiter-tableau x p (constantly t))))
 
-(defmethod noise ((data array) (p float))
-  "Tableau de rang 2 ou plus : une copie dont chaque element recoit le bruit de
-NOISE (uniforme entre -P et +P). Garde le type des elements s'il est flottant
-(un tableau de DOUBLE-FLOAT reste en double)."
-  (if (zerop p)
-      data
-      (let* ((type (if (subtypep (array-element-type data) 'float) (array-element-type data) t))
-             (copie (make-array (array-dimensions data) :element-type type)))
-        (dotimes (k (array-total-size data) copie)
-          (setf (row-major-aref copie k) (coerce (noise (row-major-aref data k) p) type))))))
+(defmethod temperature ((connexions list) &optional p)
+  "Listes de poids (mlp, perceptron, transformer...), ou de neurones (som, rosom)."
+  (if (amplitude-nulle-p p)
+      connexions
+      (mapcar #'(lambda (c) (if (numberp c) (noise c p) (temperature c p))) connexions)))
 
-(defun bruiter-connexions (data p)
-  "Comme NOISE sur un tableau, mais seules les connexions existantes (les poids
-non nuls) recoivent le bruit : un poids nul reste nul, le bruit ne cree pas de
-connexion (HOPFIELD-CREUX, la diagonale des Hopfield). P nul ou NIL : DATA
-lui-meme, sans tirage."
-  (if (or (null p) (zerop p))
-      data
-      (let* ((p (float p))
-             (type (if (subtypep (array-element-type data) 'float) (array-element-type data) t))
-             (copie (make-array (array-dimensions data) :element-type type)))
-        (dotimes (k (array-total-size data) copie)
-          (let ((w (row-major-aref data k)))
-            (setf (row-major-aref copie k) (coerce (if (zerop w) w (noise w p)) type)))))))
+(defmethod temperature ((connexions array) &optional p)
+  "Seules les connexions existantes (les poids non nuls) sont agitees : la
+temperature ne cree pas de connexion (HOPFIELD-CREUX, la diagonale des Hopfield)."
+  (if (amplitude-nulle-p p) connexions (agiter-tableau connexions (float p) (complement #'zerop))))
 
-(defun remplacer-au-hasard (valeurs temp tirage)
-  "Temperature de sortie : chaque valeur de VALEURS (liste ou vecteur) est
-remplacee, avec la probabilite TEMP, par (FUNCALL TIRAGE) -- la loi de LOGISTIC
-:TEMP (RUN-MLP), du transformer et du lenet, pour les classes dont la sortie ne
-passe pas par LOGISTIC. TEMP nul ou NIL : VALEURS lui-meme, sans tirage."
-  (if (and temp (plusp temp))
+(defun remplacer-au-hasard (valeurs noise tirage)
+  "Bruit de sortie : chaque valeur de VALEURS (liste ou vecteur) est remplacee,
+avec la probabilite NOISE, par (FUNCALL TIRAGE) -- la loi de LOGISTIC :NOISE
+(RUN-MLP), du transformer et du lenet, pour les classes dont la sortie ne passe
+pas par LOGISTIC. NOISE nul ou NIL : VALEURS lui-meme, sans tirage."
+  (if (and noise (plusp noise))
       (map (if (listp valeurs) 'list 'vector)
-           (lambda (v) (if (< (random 1.0) temp) (funcall tirage) v))
+           (lambda (v) (if (< (random 1.0) noise) (funcall tirage) v))
            valeurs)
       valeurs))
 

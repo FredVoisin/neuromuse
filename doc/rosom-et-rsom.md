@@ -67,8 +67,8 @@ Le vecteur des c_k forme le contexte C présenté à la carte de contexte. À ch
    r_k = max(0, 1 - |x - w_k|)^content-on  x  max(0, 1 - |C - v_k|)^context-on  x  (1 - 1/A_k)
    ```
 
-   Ici |.| est la distance euclidienne, plus un bruit uniforme de largeur `temp-som` (contenu) ou `temp-rosom`
-   (contexte), réglables comme les autres bruits par `noiser` ([bruit.md](bruit.md)). Le troisième facteur rend une
+   Ici |.| est la distance euclidienne, plus un bruit uniforme de largeur `noise-som` (contenu) ou `noise-rosom`
+   (contexte), réglables comme les autres bruits par `noiser` ([temperature.md](temperature.md)). Le troisième facteur rend une
    cellule qui vient de gagner (A = 1) muette au pas suivant.
 2. **Gagnant** : la cellule de plus forte réponse. Quand aucune n'est positive, c'est la cellule la plus proche de
    l'entrée sur la carte de contenu. C'est toujours le cas au premier pas, où A = 1 partout.
@@ -202,7 +202,7 @@ le commentaire au-dessus de `etat-rosom-1997` (`src/rosom.lisp`).
 | âges | le gagnant repasse à 1, les autres +1 | le gagnant repasse à τ·A_K (`tau-age`, `age-optimal`), les autres vieillissent d'**une cadence globale** T (éq. 5-6) |
 | période | une période Z par cellule, qui ne fait qu'augmenter | **une cadence T pour toute la carte** (1/T = durée d'un cycle en pas), ajustée par T ← T - η(1 - e)·T(A_gagnant - A_K)R (éq. 7-8) : un gagnant trop vieux allonge le cycle, un gagnant trop jeune le raccourcit |
 | erreur | aucune | erreur lissée e = Θe + (1 - Θ)d (`inertie-erreur`) |
-| apprentissage | taux et rayon fixes | β = `learn-fact` × e, σ = `radius` × e, plus un bruit N (`bruit-poids`) (éq. 9-10) |
+| apprentissage | taux et rayon fixes | β = `learn-fact` × e, σ = `radius` × e, plus un bruit N (`temperature`) (éq. 9-10) |
 
 Choisi ici, faute d'indication dans l'article : la normalisation de x et de S (`normalisation`, `:somme` par défaut),
 η = 0,1 (`vitesse-cadence`), l'âge initial A_K, e(0) = 1, et la cadence bornée à ]0, 1]. Le signe de l'éq. 10, (W - U)
@@ -218,12 +218,12 @@ pour cent d'une cellule à l'autre, alors que S saute d'environ 30 % autour de s
 gagnant : la cellule d'âge 1. Dès que la durée de cycle est un nombre entier de pas, chaque gagnant a exactement l'âge
 optimal A_K = 1, le terme (A_gagnant - A_K) de l'éq. 8 est nul et la cadence ne bouge plus.
 
-**Avec le bruit N de l'éq. 9 (`bruit-poids`), la carte s'entraîne vers la période des données.** Reproduction de
+**Avec le bruit N de l'éq. 9 (`temperature`), la carte s'entraîne vers la période des données.** Reproduction de
 l'expérience de la figure 4 : 36 cellules, un tracé ABACABAD synthétique de 23 points à 4 traits de proximité
 1/(1 + 4h), γ = 0,5, β = 5 % de l'erreur (`learn-fact` 0,05), `radius` 3, 200 époques, durées de cycle initiales de 10
 à 50 par pas de 2,5, 3 graines. Durée de cycle finale :
 
-| `bruit-poids` v | Cycle initial 10 | Cycles initiaux 12,5 à 50 |
+| `temperature` v | Cycle initial 10 | Cycles initiaux 12,5 à 50 |
 |---|---|---|
 | 0 | 10 | croît avec la valeur initiale : 22-24 au départ de 12,5, puis jusqu'à 33, borné par le nombre de cellules |
 | 0,005 | 10 | 24 à 33, comme sans bruit |
@@ -240,7 +240,7 @@ pas suivant lit l'état du pas précédent (éq. 3). Une cellule regagne donc ap
 une période d'un pas de plus que la durée de cycle (vérifié sur toutes les simulations ci-dessus). On ne sait pas si
 la « durée de cycle » de la figure 4 compte ce pas.
 
-Le modèle est donc **en partie validé**. Le défaut de `bruit-poids` reste 0, l'article ne donnant pas de valeur.
+Le modèle est donc **en partie validé**. Le défaut de `temperature` reste 0, l'article ne donnant pas de valeur.
 
 ## 6. La `rsom`
 
@@ -268,7 +268,7 @@ h_k est la gaussienne du voisinage de la `som`. La règle d'apprentissage est la
 Tout le reste vient de la `som` : `init`, la topologie (`:lattice`, `:boundary`), `voisins`, `grid-distance`,
 `neighbourhood-width` et `error-scaling`, la fenêtre (`(distance neuron)` = |y|, `(output neuron)` = x·w),
 `activation-state`, `etat-symbolique`, `edges`, les serveurs UDP/OSC. Le slot `distance` ne sert pas (|y| est
-euclidienne, comme dans l'article), ni `temp`, ni `stdp`. `save` écrit maintenant la classe de l'instance et, pour une
+euclidienne, comme dans l'article), ni `noise`, ni `stdp`. `save` écrit maintenant la classe de l'instance et, pour une
 `rsom`, sa `fuite`, mais pas les y.
 
 ### Mesuré
@@ -310,7 +310,7 @@ Chaque piste est indiquée avec ce qu'elle changerait dans le code. Aucune n'est
    `:kaipainen-2000` de plus. Il pourrait aussi éclairer l'entraînement que `:kaipainen-1997` ne reproduit pas.
 3. **`:kaipainen-1997`** : il s'entraîne avec du bruit sur les poids, mais vers 24-26 plutôt que vers 23, et sans
    les attracteurs de demi-période. À essayer : ε, γ et le rayon (que l'article ne donne pas), un R calculé sur la
-   seule partie entrée, ou une valeur par défaut de `bruit-poids`. Le bruit pourrait aussi venir d'ailleurs que des
+   seule partie entrée, ou une valeur par défaut de `temperature`. Le bruit pourrait aussi venir d'ailleurs que des
    poids (de l'âge du gagnant, par exemple), pour casser le verrouillage sur un cycle entier.
 4. **Les fonctions de transfert des ARSOM** (Hynna & Kaipainen, tableau 1) : le slot `transfert` existe (`:rms`,
    `:hynna` = TF1) ; y ajouter les trois fonctions fondées sur le cosinus (TF2-TF4, sans normalisation des vecteurs)

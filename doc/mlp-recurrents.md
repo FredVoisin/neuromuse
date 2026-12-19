@@ -9,7 +9,7 @@ ou les deux à la fois.
 ## 1. Inventaire des classes de réseaux
 
 Tous les réseaux descendent de la classe de base `ann` (`src/neuromuse-main.lisp`), qui porte ce qu'ils partagent :
-`net`, `input`, `output`, `goal`, `learn-fact`, `temp`, `net-temp`, `history-error`, les démons UDP. La cellule
+`net`, `input`, `output`, `goal`, `learn-fact`, `temperature`, `noise`, `history-error`, les démons UDP. La cellule
 `neuron` n'est pas un réseau : c'est l'unité dont les cartes sont faites. Chaque réseau apprend un pas par `learn`, qui
 rend l'instance.
 

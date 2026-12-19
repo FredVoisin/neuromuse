@@ -69,7 +69,7 @@ segment doesn't resolve (e.g. a generic address shared by several parameters/act
 
 `osc-control` resolves the name to a symbol via `find-symbol` in `:neuromuse`, then:
 
-- if it names a `setf`-able accessor, sets that slot (`learn-fact`, `temp`, `net-temp`, `threshold`,
+- if it names a `setf`-able accessor, sets that slot (`learn-fact`, `temperature`, `noise`, `threshold`,
   `radius`... any slot, not a fixed list) — a continuous *parameter*;
 - otherwise, if it names an ordinary function, calls it directly with `ann` and whatever arguments
   follow — a one-shot *action*, e.g. a generation step defined on the network's own class:
@@ -79,13 +79,13 @@ segment doesn't resolve (e.g. a generic address shared by several parameters/act
 ("/neuromuse/control" "generate" 32)     ;; -> (generate ann 32), same result
 ```
 
-Noise is one such action: `noiser` (doc/bruit.md) sets, on a network or on every network of an agent,
-the noise settings each one actually reads (`net-temp`, `temp`, a rosom's `temp-som`/`temp-rosom`...),
+Setting temperature and noise is one such action: `noiser` ([temperature.md](temperature.md)) sets, on a network or on every network of an agent,
+the settings each one actually reads (`temperature`, `noise`, a rosom's `noise-som`/`noise-rosom`...),
 ignoring the others with a warning; `état noise-settings` asks which ones a target reads:
 
 ```lisp
-("/neuromuse/control" "noiser" "net-temp" 0.05 "temp-som" 0.1)   ;; -> (noiser ann "net-temp" 0.05 "temp-som" 0.1)
-("/neuromuse/control" "état" "noise-settings")                   ;; -> reply: /neuromuse/valeur <name> noise-settings net-temp temp ...
+("/neuromuse/control" "noiser" "temperature" 0.05 "noise-som" 0.1) ;; -> (noiser ann "temperature" 0.05 "noise-som" 0.1)
+("/neuromuse/control" "état" "noise-settings")                   ;; -> reply: /neuromuse/valeur <name> noise-settings temperature noise ...
 ```
 
 — so the exact same server/thread that adjusts `learn-fact` live can also kick off a trained network's

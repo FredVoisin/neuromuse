@@ -39,8 +39,8 @@ accel641-R
 (let ((rmlp accel641-R))
   (setf
    (learn-fact rmlp) .3
-   (temp rmlp) .1
-   (net-temp rmlp) .05
+   (noise rmlp) .1
+   (temperature rmlp) .05
    (verbose rmlp) t
    (threshold rmlp) .0
    (verbose rmlp) 'T
@@ -80,7 +80,7 @@ accel641-R
        (when (latence rmlp)
 	 (sleep (latence rmlp)))))
 
-(setf (net-temp accel641r) 0.01)
+(setf (temperature accel641r) 0.01)
 
 ;(setf *stop* 't)
 (epoch accel641-r)
@@ -93,8 +93,8 @@ accel641-R
 ;; This should e OK after 6500 loops, i.e. 2 times only the number of samples !
 
 ;; Set the temperature to 0 for better detection !
-(setf (temp accel641-r) 0
-      (net-temp accel641-r) 0
+(setf (noise accel641-r) 0
+      (temperature accel641-r) 0
       (recurrent-layer-activation accel641-r) '(0 0 0 0))
 
 
@@ -115,8 +115,8 @@ accel641-R
 ;; save history error (first value is last one!)
 (save (reverse (history-error accel641-r)) "accel641-r-error@15.lisp")
 ;; save output 
-(setf (net-temp accel641-r) 0
-      (temp accel641-r) 0)
+(setf (temperature accel641-r) 0
+      (noise accel641-r) 0)
 (let ((output (list)))
   (setf (recurrent-layer-activation accel641-r) '(0 0 0 0))
   (dolist (in *in*)

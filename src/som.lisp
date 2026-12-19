@@ -71,8 +71,6 @@
     ;; modifiait en place : apres un ROSOM de 9 cellules, toute nouvelle SOM
     ;; avait une grille de dimension 9 (corrige en Dec. 2026).
     :initform (list 'euclidian 2) :initarg :topology :accessor topology :type list)
-   (temp
-    :initform 0.0 :initarg :temp :accessor temp :type number)
    (error-scaling
     ;; Largeur de la gaussienne de voisinage dans LEARN (cf.
     ;; NEIGHBOURHOOD-WIDTH) :
@@ -194,15 +192,10 @@ levee."
 neurone), recue ~D." self expected (length input))))
   self)
 
-(defun bruit-synapse-som (ann)
-  "Un tirage du bruit d'une synapse de la som ANN (doc/bruit.md) : uniforme entre
--NET-TEMP et +NET-TEMP si NET-TEMP n'est pas nul ; sinon, pour les pieces
-anciennes, le bruit historique de TEMP, uniforme entre -TEMP/2 et +TEMP/2 (memes
-tirages qu'avant) ; 0 sans tirage si les deux sont nuls."
-  (let ((nt (net-temp ann)) (temp (or (temp ann) 0.0)))
-    (if (and nt (plusp nt))
-        (* nt (- (random 2.0) 1))
-        (- (/ temp 2) (if (zerop temp) 0 (random temp))))))
+(defun tirage-synapse-som (ann)
+  "Un tirage de la temperature pour une synapse de la som ANN (doc/temperature.md) :
+uniforme entre -TEMPERATURE et +TEMPERATURE ; 0 sans tirage si elle est nulle."
+  (noise 0.0 (temperature ann)))
 
 (defmethod activation ((ann som) &key (n nil))
   (let ((input (input ann))  ;; descendre la variable au niveau neuron
@@ -214,7 +207,7 @@ tirages qu'avant) ; 0 sans tirage si les deux sont nuls."
                 (loop for k from 0 to (1- (length input))
                       collect
                       (+ (* (elt input k) (cadr (nth k (net nnt))))
-                         (bruit-synapse-som ann)))))
+                         (tirage-synapse-som ann)))))
 	(loop for n from 0 to (1- (length net))
 	      collect
 	      (activation ann :n n)))))
@@ -223,15 +216,13 @@ tirages qu'avant) ; 0 sans tirage si les deux sont nuls."
   (:documentation "Met a jour l'activation de 'self', sans retourner les valeurs."))
 
 (defmethod update-activation ((self neuron))
-  (let ((nn (eval (nn self))) input temp net)
+  (let ((nn (eval (nn self))) input p net)
     (setf input (input nn)
-	  temp (if (temp self) (temp self) (temp nn))
+	  p (or (temperature self) (temperature nn))
 	  net (net self))
     (dotimes (k (length input))
       (setf (caddr (nth k net))
-	    (+ (* (elt input k) (cadr (nth k net)))
-	       (- (/ temp 2)
-		  (if (zerop temp) 0 (random temp))))))
+	    (noise (* (elt input k) (cadr (nth k net))) p)))
     (values)))
 
 (defmethod update-activation ((self som))
@@ -249,11 +240,11 @@ neurone N -- seul endroit ou FIND-WINNER et LEARN mesurent l'ecart entre
 l'entree et un neurone. En un seul passage sur les synapses, range aussi dans
 (OUTPUT neurone) son activation entree*poids, exactement comme ACTIVATION :
 c'est ce que lit le visualiseur (gui.lisp) et TRACE-ACTIVATION
-(read-write.lisp), quelle que soit la distance choisie. Le bruit des synapses
-(BRUIT-SYNAPSE-SOM : NET-TEMP, ou TEMP pour les pieces anciennes) est tire une
-fois par composante, comme avant, et ajoute a la fois a l'activation et aux
+(read-write.lisp), quelle que soit la distance choisie. L'agitation des synapses
+(TIRAGE-SYNAPSE-SOM, d'apres TEMPERATURE) est tiree une
+fois par composante, comme avant, et ajoutee a la fois a l'activation et aux
 poids compares a l'entree. Les poids eux-memes, sans
-bruit, se lisent avec WEIGHTS."
+agitation, se lisent avec WEIGHTS."
   (let* ((input (entree-comparee ann))   ; (INPUT ANN), ou sa trace (STDP :COMPARER :TRACE)
 	 (nnt (nth n (net ann)))
 	 (compared '())
@@ -261,7 +252,7 @@ bruit, se lisent avec WEIGHTS."
     (loop for synapse in (net nnt)
 	  for k from 0 below (length input)
 	  do (let ((w (cadr synapse))
-		   (noise (bruit-synapse-som ann)))
+		   (noise (tirage-synapse-som ann)))
 	       (push (+ (* (elt input k) w) noise) activ)
 	       (push (+ w noise) compared)))
     (setf (output nnt) (nreverse activ))
@@ -704,5 +695,5 @@ ses connexions a l'entree (EDGES, ci-dessus)."
 ; (2d (car (id (car (find-winner SOM)))) (length (net SOM)))
 ;
 ;(setf (learn-fact SOM) .6)
-;(setf (temp SOM) .0)
+;(setf (temperature SOM) .0)
 ;(learn SOM)

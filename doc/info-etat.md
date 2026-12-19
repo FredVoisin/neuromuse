@@ -92,7 +92,7 @@ Seul ce que le réseau garde déjà de son dernier pas est mesuré : rien n'est 
 | `lenet` | une couche par module de `couches-effectives` (`conv-1`, `pool-2`…, la dernière est la convolution de sortie), lue dans `cartes` : en dimension 1 les canaux de la dernière position, en dimension 2 toute la grille. Domaine : la fonction de la convolution ; celui de l'entrée pour `:pool` et `:global` |
 | `neocognitron` | idem (`s-1`, `c-2`…) : cellules S `:reel`, cellules C `:unite` (ψ = φ/(α + φ)) |
 | `som`, `rsom` | `carte` : l'activité de chaque cellule, normalisée comme dans la fenêtre Ltk, 1 − (d − d_min)/(d_max − d_min) : 1 pour le gagnant, 0 pour la cellule la plus loin, d'après les distances que `find-winner` (ou `learn`) a laissées dans les neurones (pour la `rsom`, \|y\|). Domaine `:unite` par convention |
-| `rosom` | `contexte` : la valeur de contexte de chaque cellule (troisième élément de `input-context`), `:reel`. Les réponses des cellules ne sont pas gardées, et les recalculer tirerait le bruit de `temp-som`/`temp-rosom` |
+| `rosom` | `contexte` : la valeur de contexte de chaque cellule (troisième élément de `input-context`), `:reel`. Les réponses des cellules ne sont pas gardées, et les recalculer referait les tirages de `noise-som`/`noise-rosom` |
 | `perceptron`, `auto-assoc`, `hopfield` et ses variantes | `sortie` : l'état des cellules. `perceptron` : domaine de sa `out-fun` ; `auto-assoc` : `:bipolaire` (tanh) ; Hopfield : `:unite` |
 
 ## 6. Quand un pas est enregistré
@@ -124,7 +124,7 @@ Après le pas et avant l'enregistrement, les **observateurs** du réseau l'écou
 | `(info-reseaux agent motif)` | le dernier enregistrement de chaque réseau d'un `agent` qui correspond à `motif` (voir `chemin-correspond-p`), en `(chemin . enregistrement)` |
 | `(couches-info ann)` | les couches mesurables au dernier pas, en `(nom domaine valeurs)`, sans rien enregistrer |
 
-Un `agent` a son propre `info-mesures`, qui descend à tous ses réseaux comme `temp` (règle `t` dans
+Un `agent` a son propre `info-mesures`, qui descend à tous ses réseaux comme `temperature` (règle `t` dans
 `*propagation-defaut*`) : `(setf (info-mesures agent) '(:h-binaire))` règle tous les réseaux embarqués.
 `info-max` ne descend pas : il se règle réseau par réseau, ou avec `regler-reseaux`.
 

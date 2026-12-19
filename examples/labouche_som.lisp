@@ -36,8 +36,7 @@
                        :size *labouche-som-size* :input *labouche-som-input*)
   (setf (learn-fact labouche-som) .4
         (radius labouche-som) 3
-        (temp labouche-som) 0.0
-	(net-temp labouche-som) 0.05))
+        (temperature labouche-som) 0.05))
 
 (defun all-labouche-vectors ()
   "Les trames FFT de *LABOUCHE-FFT*."
@@ -125,7 +124,7 @@ trajectoire brute avant toute conversion en coordonnees de grille."
 
 ;;APPRENTISSAGE 3
 (setf (learn-fact labouche-som) .2)
-(setf (net-temp labouche-som) .0)
+(setf (temperature labouche-som) .0)
 (train-labouche-som :epochs 300)
 (dolist (frame (car *labouche-chants*))
 	     (setf (input labouche-som) (coerce frame 'vector))

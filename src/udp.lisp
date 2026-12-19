@@ -157,7 +157,7 @@
 			  (learn ann))))
 	     (sb-bsd-sockets:socket-close s))))
 
-;; TRANSFORMER : paquet (slot valeur), p. ex. "learn-fact 0.01" ou "temp 0.2".
+;; TRANSFORMER : paquet (slot valeur), p. ex. "learn-fact 0.01" ou "noise 0.2".
 ;; Le SETF passe par FDEFINITION, sur l'argument ANN lui-meme : pas d'EVAL d'un
 ;; (setf (slot ann) val), qui viserait une variable globale ANN (le defaut des
 ;; methodes SOM et MLP ci-dessus, garde tel quel pour elles).

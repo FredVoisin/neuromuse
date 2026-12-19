@@ -38,6 +38,21 @@
     (setf (symbol-value sym) content)
     sym))
 
+;;; Deux reglages de hasard (doc/temperature.md) : TEMPERATURE agite les connexions,
+;;; NOISE la sortie des cellules. L'argument P etant optionnel, les lecteurs sont
+;;; des methodes ecrites plus bas, et non des :ACCESSOR.
+
+(defgeneric temperature (self &optional p)
+  (:documentation "(TEMPERATURE r) : la temperature d'un reseau, d'un neurone ou
+d'un agent, l'agitation de ses connexions, reglable par SETF. (TEMPERATURE r p) :
+une copie des connexions de r (ou de la liste, du tableau de poids donne), agitees
+entre -P et +P ; celles de r ne changent pas."))
+
+(defgeneric noise (x &optional p)
+  (:documentation "(NOISE r) : le bruit d'un reseau, d'un neurone ou d'un agent, le
+hasard de ses sorties, reglable par SETF. (NOISE x p) : la valeur X (nombre, liste,
+tableau), chaque nombre deplace au hasard entre -P et +P."))
+
 ;; work in progress : to apply separately control values of a neural net to neuron instances
 ;; when the net of a ann will be a list of neurons in place of a list of list of synaptic values
 ;; (since a list of synaptic values is a neuron !) - future project, for instance to play with
@@ -57,10 +72,10 @@
     :initform '() :initarg :fun :accessor fun) ;;(function &rest args)
    (slope
      :initform 1.0 :initarg :slope :accessor slope)  ;; = premier arg de fun si nec
-   (temp
-    :initform 0.0 :initarg :temp :accessor temp)
-   (net-temp
-    :initform 0.0 :initarg :net-temp :accessor net-temp :type float)
+   (noise
+    :initform 0.0 :initarg :noise :writer (setf noise))
+   (temperature
+    :initform 0.0 :initarg :temperature :writer (setf temperature))
    (bias
     :initform 0.0 :initarg :bias :accessor bias)
    (fact
@@ -161,10 +176,10 @@ dimensions distincts.)"
     :initform '(0 nil) :initarg :last-stop :accessor last-stop :type list)
    (history
     :initform '() :initarg :history :accessor history)
-   (temp
-    :initform 0.0 :initarg :temp :accessor temp :type float)
-   (net-temp
-    :initform 0.0 :initarg :net-temp :accessor net-temp :type float)
+   (noise          ; le bruit des sorties
+    :initform 0.0 :initarg :noise :writer (setf noise) :type number)
+   (temperature    ; l'agitation des connexions
+    :initform 0.0 :initarg :temperature :writer (setf temperature) :type number)
    (learn-fact
     :initform 0.0 :initarg :learn-fact :accessor learn-fact :type float)
    (radius
@@ -203,8 +218,8 @@ dimensions distincts.)"
    ;; (info.lisp) : pas d'initarg, SAVE ne les ecrit pas ; voir AJOUTER-OBSERVATEUR
    (observateurs
     :initform '() :accessor observateurs :type list)
-   ;; le programme de bruit (bruit.lisp) : (cle fonction ...), chaque reglage de
-   ;; bruit recalcule par sa fonction du reseau au debut de chaque pas (info.lisp).
+   ;; le programme de hasard (bruit.lisp) : (cle fonction ...), chaque reglage
+   ;; (TEMPERATURE, NOISE...) recalcule par sa fonction du reseau au debut de chaque pas (info.lisp).
    ;; Pas d'initarg : SAVE ne l'ecrit pas.
    (noiser-fct
     :initform '() :accessor noiser-fct :type list)
@@ -226,23 +241,30 @@ dimensions distincts.)"
           "<~S>" (name self) )
   (values))
 
-(defgeneric temperature (self)
-  (:documentation "Temperature of an ANN or neuron, i.e randomnes of its output (synonyme of 'temp')."))
+(defun reglage-noise (self p-donne)
+  "Le slot NOISE de SELF ; erreur si une amplitude a ete donnee : agiter les
+connexions est le role de TEMPERATURE."
+  (when p-donne
+    (error "(NOISE ~S p) : le bruit s'applique aux sorties. Pour agiter les connexions, (TEMPERATURE ~:*~S p)." self))
+  (slot-value self 'noise))
 
-(defmethod temperature ((self neuron))
-  (temp self))
+(defmethod noise ((self neuron) &optional (p nil p-donne))
+  (declare (ignore p))
+  (reglage-noise self p-donne))
 
-(defmethod temperature ((self ann))
-  (temp self))
+(defmethod noise ((self ann) &optional (p nil p-donne))
+  (declare (ignore p))
+  (reglage-noise self p-donne))
 
-(defgeneric net-temperature (self)
-  (:documentation "Temperature of the synatic weights of an ANN or of a neuron (synonyme : 'net-temp')."))
+(defmethod temperature ((self neuron) &optional (p nil p-donne))
+  (if p-donne
+      (temperature (weights self) p)
+      (slot-value self 'temperature)))
 
-(defmethod net-temperature ((self neuron))
-  (temp self))
-
-(defmethod net-temperature ((self ann))
-  (temp self))
+(defmethod temperature ((self ann) &optional (p nil p-donne))
+  (if p-donne
+      (temperature (net self) p)
+      (slot-value self 'temperature)))
 
 (defgeneric ann-p (self)
   (:documentation "Tests if <self> is a neural net."))

@@ -31,7 +31,7 @@ point fixe) et `energie`.
 | `hopfield-creux` | Calcraft, Adams & Davey 2009 | règle du perceptron (seuil T = 10), `connexions` en petit monde | seuil sur ±1 | 100 cellules : 40 motifs stables, 38 corrigés (Hebb : aucun dès 20) |
 | `hopfield-sequence` | Sompolinsky & Kanter 1986 ; STDP en taux | w_ji += ξ_i(t) ξ_j(t−1) / k | un pas = le motif suivant (`rejouer`) | suite de 8 motifs rejouée en boucle |
 | `hopfield-moderne` | Krotov & Hopfield 2016 ; Ramsauer et al. 2021 | les motifs sont gardés tels quels | ξ ← signe(Xᵀ softmax(β X ξ)) : une attention | 100 cellules : 300 motifs sur 300 retrouvés depuis 20 % de bruit |
-| `hopfield-boltzmann` | Hinton & Sejnowski 1985 ; Glauber | Hebb (hérité) | asynchrone, p(+1) = 1/(1+e^(−2h/T)), T = `temp` | écart au motif : 0 (T = 0), 11 (T = 0,6), 40 (T = 1) cellules sur 100 |
+| `hopfield-boltzmann` | Hinton & Sejnowski 1985 ; Glauber | Hebb (hérité) | asynchrone, p(+1) = 1/(1+e^(−2h/T)), T = `noise` | écart au motif : 0 (T = 0), 11 (T = 0,6), 40 (T = 1) cellules sur 100 |
 | `hopfield-continu` | Hopfield 1984 | règle delta : chaque motif devient un point fixe | dynamique v += pas·(−v + g(Wv + b)) | 30 cellules, 3 motifs : bruit 0,12 → 0,004 ; tiers masqué complété |
 
 ## `auto-assoc` et Hopfield : ce qu'est exactement `auto-assoc`

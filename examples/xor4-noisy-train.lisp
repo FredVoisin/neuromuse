@@ -25,8 +25,8 @@
   (make-mlp xor4 4 1 2))
 
 (setf (learn-fact xor4) .4
-      (temp xor4) 0.1
-      (net-temp xor4) .01
+      (noise xor4) 0.1
+      (temperature xor4) .01
       (threshold xor4) .1
       (latence xor4) .01)
 

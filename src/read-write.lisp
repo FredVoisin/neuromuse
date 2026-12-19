@@ -109,8 +109,8 @@ nombres, et (neighbourhood self) une fonction (#'VOISINS par defaut) -- ni
 l'une ni l'autre ne se relit avec ~S. A la place, un unique MAKE-INSTANCE
 reconstruit la grille a la bonne taille (declenchant INIT, donc de nouveaux
 NEURON correctement cables -- NN, ID -- comme a la construction d'origine),
-puis les reglages vraiment utiles (TOPOLOGY, RADIUS, LEARN-FACT, TEMP,
-NET-TEMP, DISTANCE, GRID-DISTANCE, EPOCH, ERROR-SCALING, MAX-ERROR, STDP s'il y en a ; pas ses traces) et, pour chaque neurone, son NET -- les poids
+puis les reglages vraiment utiles (TOPOLOGY, RADIUS, LEARN-FACT,
+TEMPERATURE, DISTANCE, GRID-DISTANCE, EPOCH, ERROR-SCALING, MAX-ERROR, STDP s'il y en a ; pas ses traces) et, pour chaque neurone, son NET -- les poids
 synaptiques appris, la seule partie de l'etat d'un neurone qui compte pour
 l'usage du SOM (AGE, OUTPUT, DISTANCE d'un neurone restent a leurs valeurs
 par defaut ; NEIGHBOURHOOD est ecrit s'il s'agit d'une fonction nommee,
@@ -129,9 +129,9 @@ tout le reste opere sur IT."
     ;; la classe reelle (SOM ou une sous-classe, comme RSOM), pas toujours 'SOM
     (format stream "(let ((it (make-instance '~S :name '~S :size ~D :input ~D)))~%"
 	    (class-name (class-of self)) (name self) (length (net self)) (length (input self)))
-    (format stream "  (setf (topology it) '~S (radius it) ~S (learn-fact it) ~S~%        (temp it) ~S (net-temp it) ~S (distance it) '~S (grid-distance it) '~S (epoch it) ~D~%        (error-scaling it) ~S (max-error it) ~S)~%"
+    (format stream "  (setf (topology it) '~S (radius it) ~S (learn-fact it) ~S~%        (temperature it) ~S (distance it) '~S (grid-distance it) '~S (epoch it) ~D~%        (error-scaling it) ~S (max-error it) ~S)~%"
 	    (topology self) (radius self) (learn-fact self)
-	    (temp self) (net-temp self) (distance self) (grid-distance self) (epoch self)
+	    (temperature self) (distance self) (grid-distance self) (epoch self)
 	    (error-scaling self) (max-error self))
     ;; voisinage : seulement s'il a un nom relisible (#'VOISINS-TOROIDAL...)
     (let ((f (neighbourhood self)))

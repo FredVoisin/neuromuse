@@ -50,9 +50,9 @@ C'est le même principe que la trace synaptique de la fiche *Bioinspired Crossmo
 | `:regularisation` | 1d-6 | terme ridge ajouté à la diagonale |
 | `:lavage` | 0 | nombre de premiers pas de chaque séquence écartés de la régression |
 
-Le bruit se règle comme pour les autres réseaux ([bruit.md](bruit.md)) : `net-temp` bruite, à chaque pas de `run-esn`
+La température et le bruit se règlent comme pour les autres réseaux ([temperature.md](temperature.md)) : `temperature` agite, à chaque pas de `run-esn`
 et de `learn`, les poids de `W_in`, les connexions existantes de `W` et les poids de `W_out` (tirage uniforme entre
-−p et +p, pour ce pas seulement) ; `temp` ajoute à chaque sortie un bruit gaussien d'écart type p. Nuls par défaut. Ils se
+−p et +p, pour ce pas seulement) ; `noise` ajoute à chaque sortie un bruit gaussien d'écart type p. Nuls par défaut. Ils se
 règlent aussi par `noiser`, et un programme `noiser-fct` les recalcule au début de chaque `run-esn` et de chaque
 `learn`.
 

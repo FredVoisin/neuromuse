@@ -29,8 +29,7 @@ as `make-mlp`/`make-rmlp`: afterward you can refer to it as `my-som` directly, n
 ```lisp
 (setf (learn-fact my-som) .3    ;; learning rate, same role as for an mlp
       (radius my-som) 2         ;; neighbourhood radius updated around the winner at each LEARN
-      (temp my-som) 0.0         ;; output noise, see TEMP-VALUE in src/maths.lisp
-      (net-temp my-som) 0.05)   ;; synaptic jitter during learning
+      (temperature my-som) 0.05) ;; synaptic jitter, see doc/temperature.md
 ```
 
 Like `mlp`, `learn-fact` defaults to `0.0` — a freshly-built SOM won't learn anything until you set it.
@@ -153,7 +152,7 @@ trace of the winner's index over time at the bottom.
 </p>
 
 And as with the others, observation often suggests adapting learning parameters such as learning rate `(learn-fact)`,
-synaptic temperature `(net-temp)`, and radius `(radius)`. The Lisp code also permits—and this is worth 
+synaptic temperature `(temperature)`, and radius `(radius)`. The Lisp code also permits—and this is worth 
 emphasizing—reshaping the self-organizing map on the fly during training, for example by adding cells, provided 
 one carefully considers the SOM's geometry and topology.
 

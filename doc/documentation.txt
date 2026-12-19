@@ -11,7 +11,8 @@ age
 net
 fun
 slope
-temp
+noise
+temperature
 bias
 fact
 learn-fact
