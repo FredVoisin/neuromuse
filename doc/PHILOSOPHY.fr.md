@@ -83,7 +83,7 @@ Si vous étudiez, ou enseignez :
 
 ## Contacts
 
-[Via le site de l'auteur](https://fredvoisin.com)
+[Via le site de l'auteur (Fred Voisin)](https://fredvoisin.com) • [LinkedIn](https://www.linkedin.com/in/fredvoisin)
 
 ---
 
