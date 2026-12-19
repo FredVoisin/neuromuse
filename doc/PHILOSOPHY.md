@@ -23,7 +23,7 @@ It was within the framework of choreographic research, in 2000, that I came to w
 
 ---
 
-*What follows is a revised and corrected version of a discussion with claude.ia about the code, presented in English in Sept. 2026, and translated here from the [French version](PHILOSOPHY.fr.md). It is thus what claude.ia understood from reading the original code and the artistic works it made possible, a synthesis rewritten by the author (Fred Voisin). The original LLM-generated draft is kept as a trace: see [the September 2026 draft](https://github.com/FredVoisin/neuromuse/blob/1c683e76327471f07f7a007218f2d7ca724273b1/doc/PHILOSOPHY.md).*
+*What follows is a revised and corrected version of a discussion with claude.ia about the original code (year ~2000), presented in English in Sept. 2026, and translated here from the [French version](PHILOSOPHY.fr.md). It is thus what claude.ia understood from reading the original code and the artistic works it made possible, a synthesis rewritten by the author (Fred Voisin). The original LLM-generated draft is kept as a trace: see [the September 2026 draft](https://github.com/FredVoisin/neuromuse/blob/1c683e76327471f07f7a007218f2d7ca724273b1/doc/PHILOSOPHY.md).*
 
 ## Principles
 
