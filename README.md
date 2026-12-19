@@ -259,7 +259,7 @@ Neuromuse project has received support from:
 
 - 2008: [DICRéAM](https://www.culture.gouv.fr/Divers/Outils-de-financement-des-entreprises-culturelles/Cinema-et-audiovisuel/Dispositif-pour-la-Creation-Artistique-Multimedia-et-Numerique-DICReAM) Dispositif pour la création artistique multimédia et numérique, [CNC](https://www.cnc.fr)
 - 2004-2008: [CIRM](https://www.cirm-manca.org), Centre National de Création Musicale, Nice
-- 2006: [Fondation Sophia Antipolis](https://www.sophia-antipolis.fr/en/sophia-antipolis-foundation/),  [Inria](https://www.inria.fr/en), France Telecom R&D (now [Orange Research](https://www.orange.com/en/our-group/our-innovation-approach/research)), [Infineon Technologies](https://www.infineon.com), [EURECOM](https://www.eurecom.fr/en/), [SAP Labs France](https://www.sap.com), co-producers of "Symphonie des machines" (Voisin & Meier, 2006).
+- 2006: [Fondation Sophia Antipolis](https://www.sophia-antipolis.fr/en/sophia-antipolis-foundation/),  [Inria](https://www.inria.fr/en), France Telecom R&D (now [Orange Research](https://www.orange.com/en/our-group/our-innovation-approach/research)), [Infineon Technologies](https://www.infineon.com), [EURECOM](https://www.eurecom.fr/en/), [SAP Research Sophia Antipolis](https://www.sap.com), co-producers of "Symphonie des machines" (Voisin & Meier, 2006).
 - 1999-2003: [Ircam (1999-2004)](https://www.ircam.fr), Paris
 
 ## License
