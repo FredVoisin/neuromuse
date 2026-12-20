@@ -75,7 +75,7 @@
 Neuromuse emerges from Fred Voisin's training in ethnomusicology and fieldwork with Central African xylophone traditions:
 
 - **Voisin, F. (1989–1995).** Extensive fieldwork with **Aka, Gbaya, and Manza** peoples (Central African Republic).  
-  Focus: Polyrythmic structures, tool-making, and oral music transmission.  
+  Focus: musical scales and xylophone tuning, studied interactively with the musicians using a programmed synthesizer (DX7).  
   — This background shaped neuromuse's philosophy: learning from implicit, embodied knowledge rather than explicit rules.
 
 ### Relevant ethnomusicological work
