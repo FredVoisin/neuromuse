@@ -4,24 +4,34 @@
 
 ### Core papers on neuromuse
 
-1. **Lindborg, P. (2003).** "Frédéric Voisin, à la recherche d'une Neuromuse." [*Frédéric Voisin, in search of a Neuromuse*]  
-   DEA de musique et musicologie du XXe siècle, Université Paris IV – Sorbonne.  
-   — The Neuromuse project, from "Taire" to "L'Écarlate", with an interview.
-
-2. **Voisin, F., Meier, R. (2004).** "Playing Integrated Music Knowledges with Artificial Neural Networks."  
+1. **Voisin, F., Meier, R. (2004).** "Playing Integrated Music Knowledges with Artificial Neural Networks."  
    *Journées d'Informatique Musicale / Sound and Music Computing*  
    IRCAM/Centre Pompidou, Paris, October 2004. [HAL-01612524](https://hal.science/hal-01612524v1)  
    — Presents *jit.robosom*, a self-organizing map for Max/MSP and Jitter written at CIRM, and shows how small maps, steered in real time by their temperature and learning sensitivity, go from classifying sounds to generating variations on short musical patterns.
 
-3. **Voisin, F., Meier, R. (2009).** "On Analytical vs. Schizophrenic Procedures for Computing Music."  
+2. **Voisin, F., Meier, R. (2009).** "On Analytical vs. Schizophrenic Procedures for Computing Music."  
    *Contemporary Music Review*, 28(2), pp. 205–219.  
    [DOI: 10.1080/07494460903322489](https://doi.org/10.1080/07494460903322489)  
    — Philosophical and technical analysis of different approaches to music computation, neuromuse as case study.
 
-4. **Voisin, F. (2015).** "De la brousse dans les synthés." [*From the bush in the synths*]  
+3. **Voisin, F. (2015).** "De la brousse dans les synthés." [*From the bush in the synths*]  
    In *Gilles Deleuze : la pensée-musique* (P. Criton & J.-M. Chouvel, eds.), Centre de documentation de la musique contemporaine, pp. 231–240.  
    [HAL-01611947](https://hal.science/hal-01611947v1)  
    — Ethnomusicological perspective on neuromuse and Deleuze's philosophy of music.
+
+### Theses and dissertations on neuromuse
+
+- **Lindborg, P. (2003).** *Le dialogue musicien-machine : aspects des systèmes d'interactivité musicale.*  
+  DEA dissertation, Université Paris IV – Sorbonne, supervised by Marc Battier. [PDF (DiVA)](https://www.diva-portal.org/smash/get/diva2:874049/FULLTEXT01.pdf)  
+  — Discusses Neuromuse; its appendix, the article "Frédéric Voisin, à la recherche d'une Neuromuse" (not included in the online PDF), covers the networks used in "Taire" and "L'Écarlate", with an interview.
+
+- **Sauneuf, M. (2010).** *Réseaux de neurones artificiels et création musicale électroacoustique. Conséquences poïétiques et esthésiques induites par l'utilisation d'agents neuromimétiques au sein du processus de réalisation sonore.*  
+  Master's dissertation (Arts et technologies numériques), Université Rennes 2, supervised by Bruno Bossis.  
+  — Analyses "L'Écarlate", "Caresses de marquises", "Symphonie des machines", "Last Manoeuvres in the Dark", "Amplification/synaptique" and "Préludes aux préludes", drawing on an interview with Fred Voisin.
+
+- **Dufeu, F. (2010).** *Mémoires artificielles et outils de création musicale. Conséquences de l'emploi des lutheries électroniques et numériques sur la conception et l'appréhension des musiques électroacoustiques.*  
+  PhD thesis (Music), Université Rennes 2, supervised by Antoine Bonnet. [theses.fr/2010REN20038](https://theses.fr/2010REN20038)  
+  — Presents the Neuromuse project and its works among the models of memory for digital instruments (part 4, notably pp. 363–364, 400–409 and 421–422).
 
 ---
 
