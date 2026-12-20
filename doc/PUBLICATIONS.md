@@ -25,6 +25,10 @@
   DEA dissertation, Université Paris IV – Sorbonne, supervised by Marc Battier. [PDF (DiVA)](https://www.diva-portal.org/smash/get/diva2:874049/FULLTEXT01.pdf)  
   — Discusses Neuromuse; its appendix, the article "Frédéric Voisin, à la recherche d'une Neuromuse" (not included in the online PDF), covers the networks used in "Taire" and "L'Écarlate", with an interview.
 
+- **Meier, R. (2007).** *Modèles de la cognition et leurs expérimentations artistiques.*  
+  Diplôme de l'EHESS, École des hautes études en sciences sociales, Paris, supervised by Jérôme Dokic.  
+  — By a co-author of neuromuse works: *jit.robosom* and self-organizing maps, "For Alan Turing", and the making of "Caresses de marquises" and "Symphonie des machines" with Fred Voisin.
+
 - **Sauneuf, M. (2010).** *Réseaux de neurones artificiels et création musicale électroacoustique. Conséquences poïétiques et esthésiques induites par l'utilisation d'agents neuromimétiques au sein du processus de réalisation sonore.*  
   Master's dissertation (Arts et technologies numériques), Université Rennes 2, supervised by Bruno Bossis.  
   — Analyses "L'Écarlate", "Caresses de marquises", "Symphonie des machines", "Last Manoeuvres in the Dark", "Amplification/synaptique" and "Préludes aux préludes", drawing on an interview with Fred Voisin.
@@ -77,6 +81,11 @@
   Computational Synthesis and Creative Systems, Springer.  
   [DOI: 10.1007/978-3-319-70163-9](https://doi.org/10.1007/978-3-319-70163-9); shorter version: "Deep Learning Techniques for Music Generation – A Survey", [arXiv:1709.01620](https://arxiv.org/abs/1709.01620) (2017, revised 2019).  
   — Survey of deep learning for generating music, by objective, representation, architecture, challenge and strategy.
+
+- **Vassallo, J. S., Sandred, Ö., Vincenot, J. (2025).** "NeuralConstraints: Integrating a Neural Generative Model with Constraint-Based Composition."  
+  *Frontiers in Computer Science*, 7, 1543074.  
+  [DOI: 10.3389/fcomp.2025.1543074](https://doi.org/10.3389/fcomp.2025.1543074)  
+  — A neural network used as a rule within a constraint-based composition system; cites Voisin & Meier (2009), with Todd (1989), for neural networks in computer-assisted composition.
 
 ---
 
