@@ -12,7 +12,7 @@ A selection of images spanning 25 years of development, artistic applications, a
     </td>
     <td align="center" width="33%">
       <img src="../img/avatit_pd2004.png" alt="Avatit agent SOM visualization" width="280"><br>
-      <sub>Avatit agent (2004): Two SOMs (content and context) visualized in Pure Data.</sub>
+      <sub>Lisp agent with two SOMs (content and context) visualized in Pure Data.</sub>
     </td>
     <td align="center" width="33%">
       <img src="https://fredvoisin.com/images/gallery/rosom-puredata-ui.jpg" alt="ROSOM learning in Pure Data" width="280"><br>
@@ -64,7 +64,7 @@ A selection of images spanning 25 years of development, artistic applications, a
   <tr>
     <td align="center" colspan="3">
       <a href="https://www.fredvoisin.com/articles/183-hal-2004.html"><img src="../img/hal2004-som-voyelles.png" alt="Activation map of a 16-neuron SOM learning vowels" width="260"></a><br>
-      <sub><a href="https://www.fredvoisin.com/articles/183-hal-2004.html">HAL 2004</a> (video, 7 min): a SOM of 16 neurons learning five vowels in real time, in Max with <em>jit.robosom</em> (Robin Meier). Each square is a neuron; here, four vowels have found their place on the map, before the fifth comes in.</sub>
+      <sub><a href="https://www.fredvoisin.com/articles/183-hal-2004.html">HAL 2004</a> (video, 7 min): a SOM of 16 neurons learning five vowels in real time, in Max with <em>jit.robosom</em> (Robin Meier).</sub>
     </td>
   </tr>
 </table>
