@@ -12,7 +12,7 @@ A selection of images spanning 25 years of development, artistic applications, a
     </td>
     <td align="center" width="33%">
       <img src="../img/avatit_pd2004.png" alt="Avatit agent SOM visualization" width="280"><br>
-      <sub>Lisp agent with two SOMs (content and context) visualized in Pure Data.</sub>
+      <sub>Lisp agent with two SOMs (content and context) visualized in Pure Data (2004).</sub>
     </td>
     <td align="center" width="33%">
       <img src="https://fredvoisin.com/images/gallery/rosom-puredata-ui.jpg" alt="ROSOM learning in Pure Data" width="280"><br>
