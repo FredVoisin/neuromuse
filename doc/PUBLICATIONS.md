@@ -4,18 +4,22 @@
 
 ### Core papers on neuromuse
 
-1. **Voisin, F., Meier, R. (2004).** "Playing Integrated Music Knowledges with Artificial Neural Networks."  
-   *Journées d'Informatique Musicale / Sound and Music Computing*  
-   IRCAM/Centre Pompidou, Paris.  
-   — First public presentation of neuromuse in a research context.
+1. **Lindborg, P. (2003).** "Frédéric Voisin, à la recherche d'une Neuromuse." [*Frédéric Voisin, in search of a Neuromuse*]  
+   DEA de musique et musicologie du XXe siècle, Université Paris IV – Sorbonne.  
+   — The Neuromuse project, from "Taire" to "L'Écarlate", with an interview.
 
-2. **Voisin, F., Meier, R. (2009).** "On Analytical vs. Schizophrenic Procedures for Computing Music."  
+2. **Voisin, F., Meier, R. (2004).** "Playing Integrated Music Knowledges with Artificial Neural Networks."  
+   *Journées d'Informatique Musicale / Sound and Music Computing*  
+   IRCAM/Centre Pompidou, Paris, October 2004. [HAL-01612524](https://hal.science/hal-01612524v1)  
+   — Presents *jit.robosom*, a self-organizing map for Max/MSP and Jitter written at CIRM, and shows how small maps, steered in real time by their temperature and learning sensitivity, go from classifying sounds to generating variations on short musical patterns.
+
+3. **Voisin, F., Meier, R. (2009).** "On Analytical vs. Schizophrenic Procedures for Computing Music."  
    *Contemporary Music Review*, 28(2), pp. 205–219.  
    [DOI: 10.1080/07494460903322489](https://doi.org/10.1080/07494460903322489)  
    — Philosophical and technical analysis of different approaches to music computation, neuromuse as case study.
 
-3. **Voisin, F. (2015).** "De la brousse dans les synthés." [*From the bush in the synths*]  
-   In *Gilles Deleuze: la pensée-musique* (P. Criton & J.-M. Chouvel, eds.).  
+4. **Voisin, F. (2015).** "De la brousse dans les synthés." [*From the bush in the synths*]  
+   In *Gilles Deleuze : la pensée-musique* (P. Criton & J.-M. Chouvel, eds.), Centre de documentation de la musique contemporaine, pp. 231–240.  
    [HAL-01611947](https://hal.science/hal-01611947v1)  
    — Ethnomusicological perspective on neuromuse and Deleuze's philosophy of music.
 
@@ -49,7 +53,7 @@
 
 ### Before deep learning (1990s–2010s)
 
-- **Griffith, N. J., Todd, P. M. (eds., 1999).** *Musical Networks: Parallel Distributed Processing for Music.*  
+- **Griffith, N. J., Todd, P. M. (eds., 1999).** *Musical Networks: Parallel Distributed Perception and Performance.*  
   MIT Press.  
   — Comprehensive survey of PDP approaches to music.
 
@@ -70,14 +74,17 @@
 
 Neuromuse emerges from Fred Voisin's training in ethnomusicology and fieldwork with Central African xylophone traditions:
 
-- **Voisin, F. (1990–2000).** Extensive fieldwork with **Aka, Gbaya, and Manza** peoples (Central African Republic).  
+- **Voisin, F. (1989–1995).** Extensive fieldwork with **Aka, Gbaya, and Manza** peoples (Central African Republic).  
   Focus: Polyrythmic structures, tool-making, and oral music transmission.  
   — This background shaped neuromuse's philosophy: learning from implicit, embodied knowledge rather than explicit rules.
 
 ### Relevant ethnomusicological work
 
-- **Sachs, C. (1943).** *The Rise of Music in the Ancient World.*  
-  Dover Publications.
+- **Arom, S. (1985).** *Polyphonies et polyrythmies instrumentales d'Afrique centrale : structure et méthodologie.*  
+  SELAF, Paris. English translation: *African Polyphony and Polyrhythm: Musical Structure and Methodology*, Cambridge University Press, 1991.
+
+- **Sachs, C. (1943).** *The Rise of Music in the Ancient World, East and West.*  
+  W. W. Norton.
 
 ---
 
@@ -85,12 +92,12 @@ Neuromuse emerges from Fred Voisin's training in ethnomusicology and fieldwork w
 
 ### Common Lisp resources
 
-- **Graham, P. (1994).** *On Lisp: Advanced Techniques for Common Lisp.*  
+- **Graham, P. (1993).** *On Lisp: Advanced Techniques for Common Lisp.*  
   Prentice Hall.  
   — Covers CLOS (Common Lisp Object System), the framework neuromuse uses.
 
 - **Seibel, P. (2005).** *Practical Common Lisp.*  
-  Apress. (Free online: [http://gigamonkeys.com/](http://gigamonkeys.com/))  
+  Apress. (Free online: [gigamonkeys.com/book](https://gigamonkeys.com/book/))  
   — Practical guide to Lisp; neuromuse code follows these idioms.
 
 ### Neural Network Fundamentals
@@ -138,4 +145,4 @@ This DOI always points to the latest version; to cite a specific version, use it
 
 ---
 
-**Last updated:** November 2026
+**Last updated:** December 2026
