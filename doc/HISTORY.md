@@ -25,6 +25,8 @@ At CIRM (Nice), neuromuse was packaged as **neurOMuse v1**, a library for OpenMu
 
 Around 2004, Fred Voisin and collaborators Robin Meier, Arshia Cont, and Ali Momeni ported the MLP and SOM architectures from Lisp into Max/MSP and Pure Data for broader adoption in music production studios. This era saw workshops and residencies at CIRM (Centre International de Recherche Musicale, Nice), an invited talk at Ars Electronica (2005), and **"Caresses de Marquise"** (2004, 12-hour performance, Gare de l'Est, Paris), an early multi-agent experiment.
 
+The video [HAL 2004](https://www.fredvoisin.com/articles/183-hal-2004.html) shows a self-organizing map of 16 neurons learning five vowels in real time, in Max with *jit.robosom* (Robin Meier).
+
 ## 2006–2008: Real-Time Multi-Agent Systems
 
 From 2006 to 2008, neuromuse evolved into a stable real-time multi-agent system using various Common Lisp implementations (Lispworks, OpenMCL, CMU-CL, SBCL) with TCP/IP and multi-threading on Linux and macOS. This enabled distributed computing across modest clusters.
