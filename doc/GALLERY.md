@@ -64,7 +64,7 @@ A selection of images spanning 25 years of development, artistic applications, a
   <tr>
     <td align="center" colspan="3">
       <a href="https://www.fredvoisin.com/articles/183-hal-2004.html"><img src="../img/hal2004-som-voyelles.png" alt="Activation map of a 16-neuron SOM learning vowels" width="260"></a><br>
-      <sub><a href="https://www.fredvoisin.com/articles/183-hal-2004.html">HAL 2004</a> (video, 7 min): a SOM of 16 neurons learning five vowels in real time, in Max with <em>jit.robosom</em> (Robin Meier).</sub>
+      <sub><a href="https://www.fredvoisin.com/articles/183-hal-2004.html">HAL 2004</a> (video, 7 min): a SOM of 16 neurons learning five vowels in real time, in Max with <em>jit.robosom</em> (Robin Meier, 2004).</sub>
     </td>
   </tr>
 </table>
