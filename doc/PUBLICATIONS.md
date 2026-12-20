@@ -39,10 +39,9 @@
 
 ### Artistic collaborations published
 
-- **Voisin, F., Hervé, J.-L. (2008).** "Entretiens avec Frédéric Voisin et Jean-Luc Hervé."  
-  *Revue de Lux*, Scène Nationale de Valence, printemps 2008.  
-  [URL: coming soon on fredvoisin.com]  
-  — Interview on neuromuse and musical practice in performance.
+- **Delormas, J. (2008).** "Entretien avec Frédéric Voisin."  
+  *Revue de lux*, Scène nationale de Valence, printemps 2008, pp. 6–8.  
+  — Interview on ethnomusicology, computing and music, the first real-time neural network concerts (2001), and *amplification/synaptique*, the project with composer Jean-Luc Hervé (interviewed in the same issue, pp. 22–24).
 
 ---
 
