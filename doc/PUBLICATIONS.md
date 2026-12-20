@@ -40,7 +40,7 @@
 ### Artistic collaborations published
 
 - **Delormas, J. (2008).** "Entretien avec Frédéric Voisin."  
-  *Revue de lux*, Scène nationale de Valence, printemps 2008, pp. 6–8.  
+  *Revue de lux*, n° 2, Scène nationale de Valence, printemps 2008, pp. 6–8.  
   — Interview on ethnomusicology, computing and music, the first real-time neural network concerts (2001), and *amplification/synaptique*, the project with composer Jean-Luc Hervé (interviewed in the same issue, pp. 22–24).
 
 ---
