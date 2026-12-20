@@ -39,12 +39,6 @@
 
 ### Artistic collaborations published
 
-- **Toeplitz, M., Gourfink, M. (2001).** "Taire: a Neuromimic Approach to Music Generation."  
-  Programme notes, Centre National de la Danse, Paris.
-
-- **Meier, R., Voisin, F. (2006).** "Symphonie des machines: Using Artificial Neural Networks in a Large-Scale Collaborative Music Performance."  
-  *Journal of Music Technology and Education*, 1(2), 111–125.
-
 - **Voisin, F., Hervé, J.-L. (2008).** "Entretiens avec Frédéric Voisin et Jean-Luc Hervé."  
   *Revue de Lux*, Scène Nationale de Valence, printemps 2008.  
   [URL: coming soon on fredvoisin.com]  
@@ -58,7 +52,7 @@
 
 - **Griffith, N. J., Todd, P. M. (eds., 1999).** *Musical Networks: Parallel Distributed Processing for Music.*  
   MIT Press.  
-  — Comprehensive survey of PDP approaches to music, includes neuromuse ancestors.
+  — Comprehensive survey of PDP approaches to music.
 
 - **Cope, D. (1996).** *Experiments in Musical Intelligence.*  
   A-R Editions.  
@@ -84,8 +78,7 @@ Neuromuse emerges from Fred Voisin's training in ethnomusicology and fieldwork w
 ### Relevant ethnomusicological work
 
 - **Sachs, C. (1943).** *The Rise of Music in the Ancient World.*  
-  Dover Publications.  
-  — Neuromuse uses Laban notation systems (developed for dance) adapted to music.
+  Dover Publications.
 
 ---
 
