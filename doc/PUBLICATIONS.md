@@ -66,13 +66,10 @@
 
 ### Deep learning era (2010s–present)
 
-- **Briot, J.-P., Hadjeres, G., Pachet, F. (2020).** "Deep Learning for Music Generation and Analysis."  
-  *IEEE/ACM Transactions on Audio, Speech, and Language Processing*, 28, 1–19.  
-  — Modern survey. Neuromuse is cited as a precursor approach.
-
-- **Carr, C., Zuluaga, A., Pati, A. (2019).** "A Review of Music Machine Learning and Deep Learning Applications."  
-  *arXiv:1709.01620*.  
-  — Comprehensive overview; places interpretable systems like neuromuse in historical context.
+- **Briot, J.-P., Hadjeres, G., Pachet, F.-D. (2020).** *Deep Learning Techniques for Music Generation.*  
+  Computational Synthesis and Creative Systems, Springer.  
+  [DOI: 10.1007/978-3-319-70163-9](https://doi.org/10.1007/978-3-319-70163-9); shorter version: "Deep Learning Techniques for Music Generation – A Survey", [arXiv:1709.01620](https://arxiv.org/abs/1709.01620) (2017, revised 2019).  
+  — Survey of deep learning for generating music, by objective, representation, architecture, challenge and strategy.
 
 ---
 
