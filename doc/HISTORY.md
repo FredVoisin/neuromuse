@@ -21,6 +21,8 @@ Both works demonstrated the viability of real-time neural systems in performance
 
 At CIRM (Nice), neuromuse was packaged as **neurOMuse v1**, a library for OpenMusic 4.7 / MCL 5 (release archive dated 26 September 2003), preserved in [`legacy/neuromuse-2003-openmusic/`](../legacy/neuromuse-2003-openmusic/). The same year saw a demo/workshop at National Taiwan University, Taipei.
 
+In Max, the perceptron became *fperceptron* (2002–2003): three abstractions and an example patch that learns to recognize digits drawn on a 4 × 5 retina, the first port of neuromuse outside Lisp. See [fperceptron-max-2003.md](fperceptron-max-2003.md).
+
 ## 2004–2005: Expansion to Max/Pd
 
 Around 2004, Fred Voisin and collaborators Robin Meier, Arshia Cont, and Ali Momeni ported the MLP and SOM architectures from Lisp into Max/MSP and Pure Data for broader adoption in music production studios. This era saw workshops and residencies at CIRM (Centre International de Recherche Musicale, Nice), an invited talk at Ars Electronica (2005), and **"Caresses de Marquise"** (2004, 12-hour performance, Gare de l'Est, Paris), an early multi-agent experiment.
